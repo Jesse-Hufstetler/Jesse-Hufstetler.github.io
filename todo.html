@@ -84,10 +84,7 @@
   #confirmYes { background:none; border:1px solid #e5484d; color:#e5484d; }
   #confirmYes:disabled { opacity:.4; }
   .links a { color:var(--accent); }
-  #dyn h2 { display:flex; justify-content:space-between; align-items:baseline; }
-  #dyn h2 a { color:var(--accent); font-weight:400; font-size:.85rem; }
-  #dynFrame { display:block; width:100%; height:75vh; border:1px solid var(--line); border-radius:10px; background:#fff; }
-  @media (max-width:600px) { #dynFrame { width:calc(100% + 32px); margin:0 -16px; border-radius:0; border-left:0; border-right:0; } }
+  @media (max-width:600px) { #dynCard { margin:0 -10px; } }
   .foot { text-align:center; margin-top:28px; }
   dialog h3 { font-size:.8rem; margin:0 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
   .group { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:12px; background:rgba(127,127,127,.07); }
@@ -136,8 +133,7 @@
     </section>
 
     <section id="dyn" hidden>
-      <h2>Dynalist today <a id="dynOpen" target="_blank" rel="noopener">Open ↗</a></h2>
-      <iframe id="dynFrame" title="Dynalist" allow="clipboard-read; clipboard-write"></iframe>
+      <div id="dynCard"></div>
     </section>
 
     <div class="foot"><button class="link" id="openSettings">Settings</button></div>
@@ -181,6 +177,7 @@
   <p id="msg"></p>
 </main>
 
+<script src="todo-dynalist.js?v=1"></script>   <!-- bump v when todo-dynalist.js changes, so browsers fetch the new copy -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const db = supabase.createClient(
@@ -531,9 +528,9 @@ async function loadLinks() {
   }
 }
 
-// Embed today's Dynalist entry. The file id and API token are saved per user in the
-// `settings` table (Settings → Dynalist), so they never appear in this file.
-let dynSrc = '';
+// Today's Dynalist entry, shown as an outliner card driven by the Dynalist API. The file id
+// and API token are saved per user in the `settings` table (Settings → Dynalist).
+let dynCard = null, dynKey = '';
 let dynCfg = {};
 
 // Which card is on top. Saved per user in `settings` so it follows you between computers;
@@ -570,24 +567,20 @@ async function loadDynalist() {
   $('dynNote').textContent = dynCfg.dynalist_token ? 'Saved.' : "Shows today's Dynalist entry on this page.";
   const file_id = dynCfg.dynalist_file_id, token = dynCfg.dynalist_token;
   if (!file_id || !token) {
+    dynCard?.destroy();
+    dynCard = null;
+    dynKey = '';
     $('dyn').hidden = $('firstSwitch').hidden = true;   // nothing to switch between
     return;
   }
   $('firstSwitch').hidden = false;
-  let src = `https://dynalist.io/d/${encodeURIComponent(file_id)}`;
-  try {
-    const r = await (await fetch('https://dynalist.io/api/v1/doc/read', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, file_id }) })).json();
-    if (r._code && r._code !== 'Ok') $('dynNote').textContent = `Dynalist says: ${r._msg || r._code}`;
-    const d = new Date();
-    const tag = `!(${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')})`;
-    const node = (r.nodes || []).find(n => n.content.includes(tag));
-    if (node) src += '#z=' + node.id;
-  } catch (e) { /* fall back to the top of the document */ }
   $('dyn').hidden = false;
-  $('dynOpen').href = src;
-  if (src !== dynSrc) { dynSrc = src; $('dynFrame').src = src; }   // don't reload the frame on every refresh
+  // The card (todo-dynalist.js) keeps itself in sync, so only remount when the document changes.
+  const key = file_id + ' ' + token;
+  if (key === dynKey) return;
+  dynKey = key;
+  dynCard?.destroy();
+  dynCard = DynCard.mount($('dynCard'), { file_id, token });
 }
 
 $('dynForm').onsubmit = async e => {
@@ -605,7 +598,6 @@ $('dynForm').onsubmit = async e => {
     user_id: (await db.auth.getUser()).data.user.id,
     dynalist_file_id: file_id || null, dynalist_token: token || null });
   if (error) return say(error.message);
-  dynSrc = '';
   loadDynalist();
 };
 
