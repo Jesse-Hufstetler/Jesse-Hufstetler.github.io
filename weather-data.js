@@ -11,7 +11,7 @@ const TEMP_STOPS = [[-10,'#ffffff'],[16,'#e1c1fc'],[31,'#b0adff'],[33,'#67c1ff']
 const METRICS = [
   { key:'temp',  label:'Temperature', unit:'°F',   dec:0, good:[65,75],   stops:TEMP_STOPS },
   { key:'feels', label:'Feels like',  unit:'°F',   dec:0, good:[65,75],   stops:TEMP_STOPS },
-  { key:'dew',   label:'Dew point',   unit:'°F',   dec:0, good:[40,60],   stops:[[0,'#ffffff'],[20,'#b3ceff'],[32,'#71bfff'],[35,'#00c6e1'],[40,'#6fd08a'],[60,'#6fd08a'],[63,'#b3c558'],[65,'#d2b641'],[72,'#d78832'],[76,'#8c3400'],[80,'#2f0000']] },
+  { key:'dew',   label:'Dew point',   unit:'°F',   dec:0, good:[40,60],   stops:[[0,'#ffffff'],[14,'#f8cdff'],[31,'#bcaeff'],[33,'#71bfff'],[36,'#00cfdf'],[40,'#6fd08a'],[60,'#6fd08a'],[63,'#b3c558'],[65,'#d2b641'],[72,'#d78832'],[76,'#8c3400'],[80,'#2f0000']] },
   { key:'wind',  label:'Wind',        unit:'mph',  dec:0, good:[0,10],    stops:[[0,'#6fd08a'],[10,'#6fd08a'],[15,'#f3d34a'],[25,'#f08a24'],[35,'#d61f1f'],[50,'#6b0a3a']] },
   { key:'gust',  label:'Gusts',       unit:'mph',  dec:0, good:[0,15],    stops:[[0,'#6fd08a'],[15,'#6fd08a'],[25,'#f3d34a'],[35,'#f08a24'],[45,'#d61f1f'],[60,'#6b0a3a']] },
   { key:'pop',   label:'Rain chance', unit:'%',    dec:0, good:[0,15],    stops:[[0,'#6fd08a'],[23,'#6dd08b'],[25,'#00cbb8'],[29,'#00b3d9'],[34,'#2b90d7'],[37,'#4170c9'],[64,'#363aaa'],[86,'#170092'],[100,'#0a0066']] },
