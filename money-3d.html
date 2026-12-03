@@ -653,7 +653,8 @@
     const exhibits = [];
     const billBlocks = [];
     // a: bills along the length, b: bills across the width, c: bills stacked up
-    function block(label, sub, a, b, c, cx, baseY, cz, labelW) {
+    // nick: optional size mnemonic shown on the title card
+    function block(label, sub, a, b, c, cx, baseY, cz, labelW, nick) {
         const size = new THREE.Vector3(a * BILL.L, c * BILL.T, b * BILL.W);
         const seg = c > 20000 ? 32 : 1;
         const counts = new THREE.Vector3(a, c, b);
@@ -671,11 +672,11 @@
         m.position.set(cx, baseY + size.y / 2, cz);
         scene.add(m);
         billBlocks.push({ m, counts });
-        const lab = sprite(label, sub, labelW);
-        lab.position.set(cx, baseY + size.y + labelW * 0.2, cz);
+        const lab = sprite(label, sub, labelW, nick);
+        lab.position.set(cx, baseY + size.y + labelW * 0.044 + lab.scale.y / 2, cz); // a taller card grows upward
         scene.add(lab);
         // faint ghost copy drawn over everything so the label shows through its cube
-        const ghost = sprite(label, sub, labelW);
+        const ghost = sprite(label, sub, labelW, nick);
         ghost.material.depthTest = false; ghost.material.opacity = 0.6; ghost.renderOrder = 10;
         ghost.position.copy(lab.position);
         scene.add(ghost);
@@ -700,22 +701,28 @@
         }
     }
 
-    function sprite(title, sub, width) {
+    function sprite(title, sub, width, nick) {
         const c = document.createElement('canvas');
-        c.width = 512; c.height = 160;
+        const h = nick ? 220 : 160;
+        c.width = 512; c.height = h;
         const g = c.getContext('2d');
         g.fillStyle = 'rgba(25,25,25,.78)';
-        g.beginPath(); g.roundRect(4, 4, 504, 152, 22); g.fill();
+        g.beginPath(); g.roundRect(4, 4, 504, h - 8, 22); g.fill();
         g.fillStyle = '#fff'; g.textAlign = 'center';
         g.font = 'bold 74px system-ui, sans-serif';
         g.fillText(title, 256, 84);
+        if (nick) {
+            g.fillStyle = '#ffe066';
+            g.font = 'italic 52px Cambria, "Times New Roman", serif'; // not Georgia: its low "100" reads oddly
+            g.fillText(`the “${nick}”`, 256, 145, 480);
+        }
         g.fillStyle = '#ffb27a';
         g.font = '30px system-ui, sans-serif';
-        g.fillText(sub, 256, 134);
+        g.fillText(sub, 256, h - 26);
         const t = new THREE.CanvasTexture(c);
         t.colorSpace = THREE.SRGBColorSpace;
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
-        s.scale.set(width, width * 160 / 512, 1);
+        s.scale.set(width, width * h / 512, 1);
         return s;
     }
 
@@ -724,11 +731,11 @@
     block('$1,000', '50 bills · 5.5 mm stack', 1, 1, 50, -3.38, T, 15, 0.12);
     block('$10,000', '500 bills · 5.5 cm stack', 1, 1, 500, -3.22, T, 15, 0.12);
     block('$100,000', '5,000 bills · 54 cm stack', 1, 1, 5000, -1.6, 0.02, 17, 0.5);
-    block('$1 million', '50,000 bills · 31 × 54 × 33 cm', 2, 5, 5000, -0.6, 0.02, 17.5, 0.6);
-    block('$1 billion', '50 million bills · 3.9 × 4.4 × 3.3 m', 25, 50, 40000, 6, 0.02, 20, 6);
-    block('$1 trillion', '50 billion bills · 39 × 44 × 33 m', 250, 500, 400000, 52, 0.02, 60, 55);
+    block('$1 million', '50,000 bills · 31 × 54 × 33 cm', 2, 5, 5000, -0.6, 0.02, 17.5, 0.6, 'million microwave');
+    block('$1 billion', '50 million bills · 3.9 × 4.4 × 3.3 m', 25, 50, 40000, 6, 0.02, 20, 6, 'billion barn');
+    block('$1 trillion', '50 billion bills · 39 × 44 × 33 m', 250, 500, 400000, 52, 0.02, 60, 55, 'trillion tower');
     paving(300, 300, 270, 0.01, 200);
-    block('$100 trillion', '5 trillion bills · 156 × 218 × 166 m', 1000, 2500, 2000000, 270, 0.02, 200, 250);
+    block('$100 trillion', '5 trillion bills · 156 × 218 × 166 m', 1000, 2500, 2000000, 270, 0.02, 200, 250, '100-story tower');
 
     // ---------------------------------------------------------------- rooftop silliness (all life-size)
     // Everything is built facing local +z, standing / sitting at local y = 0.
