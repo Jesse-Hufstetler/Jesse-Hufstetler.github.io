@@ -86,6 +86,10 @@
   .links a { color:var(--accent); }
   @media (max-width:600px) { #dynCard { margin:0 -10px; } }
   .foot { text-align:center; margin-top:28px; }
+  /* Clock: only shown in the two-column layout. Its digits scale with the card, so they fill it. */
+  #clockCard { display:none; container-type:inline-size; border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
+  #clockTime { font-size:min(17cqw, 5.5rem); font-weight:600; line-height:1.1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #clockDate { font-size:min(8cqw, 2.5rem); white-space:nowrap; color:var(--muted); }
   dialog h3 { font-size:.8rem; margin:0 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
   .group { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:12px; background:rgba(127,127,127,.07); }
   .group.inline { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; }
@@ -101,6 +105,19 @@
   dialog::backdrop { background:rgba(0,0,0,.55); }
   dialog h2 { margin:0 0 8px; }
   dialog form { flex-direction:column; margin:12px 0; }
+  /* Wide screens: tasks in the left two thirds; clock, Dynalist, links and Settings in the right
+     third. Both columns are visible at the top, so the "show first" switch isn't needed. */
+  @media (min-width:900px) {
+    main:has(#app:not([hidden])) { max-width:none; }
+    #app { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:auto auto auto auto 1fr;
+      column-gap:20px; align-items:start; }
+    #firstSwitch { display:none; }
+    #app #tasks, #app.dyn-first #tasks { grid-column:1; grid-row:1 / -1; margin-top:0; }
+    #app #clockCard { display:flex; justify-content:center; align-items:center; gap:12px; grid-column:2; grid-row:1; margin-top:0; }
+    #app #dyn, #app.dyn-first #dyn { grid-column:2; grid-row:2; margin-top:20px; }
+    #app #linksSection { grid-column:2; grid-row:3; margin-top:20px; }
+    #app .foot { grid-column:2; grid-row:4; margin-top:16px; }
+  }
 </style>
 </head>
 <body>
@@ -134,6 +151,11 @@
 
     <section id="dyn" hidden>
       <div id="dynCard"></div>
+    </section>
+
+    <section id="clockCard" aria-label="Clock">
+      <div id="clockTime"></div>
+      <div id="clockDate"></div>
     </section>
 
     <div class="foot"><button class="link" id="openSettings">Settings</button></div>
@@ -701,6 +723,16 @@ function tick() {
   if (!busy) render();
 }
 setInterval(tick, 60e3);
+
+// Clock card: h:mm:ss (12 or 24 hour, whatever the device uses, without AM/PM) beside "Dec 5".
+const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+function clock() {
+  const now = new Date();
+  $('clockTime').textContent = timeFmt.formatToParts(now).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
+  $('clockDate').textContent = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  setTimeout(clock, 1000 - Date.now() % 1000);   // tick right as each second turns over
+}
+clock();
 </script>
 </body>
 </html>
