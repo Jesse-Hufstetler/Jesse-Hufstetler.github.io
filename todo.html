@@ -66,6 +66,7 @@
   section { margin-top:24px; }
   /* Sections are reordered with `order` rather than moved in the DOM, which would reload the Dynalist frame. */
   #app { display:flex; flex-direction:column; }
+  #side { display:contents; }   /* only a real box (the right column) on wide screens */
   #tasks { order:1; margin-top:0; }
   #linksSection { order:2; }
   #dyn { order:3; }
@@ -106,17 +107,23 @@
   dialog h2 { margin:0 0 8px; }
   dialog form { flex-direction:column; margin:12px 0; }
   /* Wide screens: tasks in the left two thirds; clock, Dynalist, links and Settings in the right
-     third. Both columns are visible at the top, so the "show first" switch isn't needed. */
+     third. The page fills the window and each column scrolls on its own. Both columns are visible
+     at the top, so the "show first" switch isn't needed. */
   @media (min-width:900px) {
-    main:has(#app:not([hidden])) { max-width:none; }
-    #app { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:auto auto auto auto 1fr;
-      column-gap:20px; align-items:start; }
+    main:has(#app:not([hidden])) { max-width:none; height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
+    #app { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); column-gap:20px; }
+    #msg { margin:0; }
+    #msg:empty { min-height:0; }
     #firstSwitch { display:none; }
-    #app #tasks, #app.dyn-first #tasks { grid-column:1; grid-row:1 / -1; margin-top:0; }
-    #app #clockCard { display:flex; justify-content:center; align-items:center; gap:12px; grid-column:2; grid-row:1; margin-top:0; }
-    #app #dyn, #app.dyn-first #dyn { grid-column:2; grid-row:2; margin-top:20px; }
-    #app #linksSection { grid-column:2; grid-row:3; margin-top:20px; }
-    #app .foot { grid-column:2; grid-row:4; margin-top:16px; }
+    #app #tasks, #app #side { min-height:0; overflow:hidden auto; overscroll-behavior:contain; }
+    #app #tasks { padding-bottom:16px; }
+    #app #tasks { grid-column:1; grid-row:1; margin-top:0; }
+    #app #side { grid-column:2; grid-row:1; display:flex; flex-direction:column; }
+    #side > * { flex:none; }
+    #app #side #clockCard { display:flex; justify-content:center; align-items:center; gap:12px; order:1; margin-top:0; }
+    #app #side #dyn { order:2; margin-top:20px; }
+    #app #side #linksSection { order:3; margin-top:20px; }
+    #app #side .foot { order:4; margin:16px 0; }   /* not padding on #side: Dynalist's toolbar sticks flush to the bottom */
   }
 </style>
 </head>
@@ -144,21 +151,23 @@
     <label class="opts"><input type="checkbox" id="showSnoozed"><span id="snoozeLabel">Show snoozed</span></label>
     </section>
 
-    <section id="linksSection">
-      <h2>Links</h2>
-      <ul class="links" id="links"></ul>
-    </section>
+    <div id="side">
+      <section id="linksSection">
+        <h2>Links</h2>
+        <ul class="links" id="links"></ul>
+      </section>
 
-    <section id="dyn" hidden>
-      <div id="dynCard"></div>
-    </section>
+      <section id="dyn" hidden>
+        <div id="dynCard"></div>
+      </section>
 
-    <section id="clockCard" aria-label="Clock">
-      <div id="clockTime"></div>
-      <div id="clockDate"></div>
-    </section>
+      <section id="clockCard" aria-label="Clock">
+        <div id="clockTime"></div>
+        <div id="clockDate"></div>
+      </section>
 
-    <div class="foot"><button class="link" id="openSettings">Settings</button></div>
+      <div class="foot"><button class="link" id="openSettings">Settings</button></div>
+    </div>
 
     <dialog id="confirmDialog">
       <p id="confirmMsg"></p>
@@ -199,7 +208,7 @@
   <p id="msg"></p>
 </main>
 
-<script src="todo-dynalist.js?v=1"></script>   <!-- bump v when todo-dynalist.js changes, so browsers fetch the new copy -->
+<script src="todo-dynalist.js?v=3"></script>   <!-- bump v when todo-dynalist.js changes, so browsers fetch the new copy -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const db = supabase.createClient(
@@ -450,7 +459,7 @@ let drag = null;
 
 function dragLayout() {
   const { li, line } = drag;
-  const dy = (drag.y - drag.startY) + (scrollY - drag.startScroll);
+  const dy = (drag.y - drag.startY) + (drag.scroller.scrollTop - drag.startScroll);
   li.style.transform = `translateY(${dy}px)`;
   const items = [...$('list').children].filter(c => c.tagName === 'LI' && c !== li);
   drag.items = items;
@@ -464,8 +473,8 @@ function dragLayout() {
 
 function dragLoop() {
   if (!drag) return;
-  if (drag.y < 70) scrollBy(0, -Math.ceil((70 - drag.y) / 5));
-  else if (drag.y > innerHeight - 70) scrollBy(0, Math.ceil((drag.y - (innerHeight - 70)) / 5));
+  if (drag.y < 70) drag.scroller.scrollBy(0, -Math.ceil((70 - drag.y) / 5));
+  else if (drag.y > innerHeight - 70) drag.scroller.scrollBy(0, Math.ceil((drag.y - (innerHeight - 70)) / 5));
   dragLayout();
   requestAnimationFrame(dragLoop);
 }
@@ -503,7 +512,9 @@ $('list').addEventListener('pointerdown', e => {
   li.classList.add('dragging');
   document.body.classList.add('dragging-now');
   const siblings = [...$('list').children].filter(c => c.tagName === 'LI');
-  drag = { li, line, startY: e.clientY, y: e.clientY, startScroll: scrollY, orig: siblings.indexOf(li) };
+  // In two columns the task column scrolls; in one column the page does.
+  const scroller = getComputedStyle($('tasks')).overflowY === 'auto' ? $('tasks') : document.scrollingElement;
+  drag = { li, line, scroller, startY: e.clientY, y: e.clientY, startScroll: scroller.scrollTop, orig: siblings.indexOf(li) };
   grip.setPointerCapture(e.pointerId);
   grip.onpointermove = ev => { if (drag) { drag.y = ev.clientY; dragLayout(); } };
   grip.onpointerup = () => dragEnd(true);

@@ -19,14 +19,18 @@
     font-family:Whitney, 'Fira Sans', 'Microsoft YaHei', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .dyn-card button { background:none; color:inherit; border:0; padding:0; font:inherit; cursor:pointer; border-radius:6px; }
   .dn-top { position:sticky; top:0; z-index:5; background:var(--bg,#fff); margin:0 -10px 4px; padding:2px 6px 2px 10px; border-radius:10px 10px 0 0; border-bottom:1px solid var(--line,#ddd); }
-  .dn-head { display:flex; align-items:center; gap:6px; font-size:.8rem; color:var(--muted,#777); min-height:40px; }
+  .dn-head { position:relative; display:flex; align-items:center; gap:6px; font-size:.8rem; color:var(--muted,#777); min-height:40px; }
   .dn-crumbs { flex:1; min-width:0; padding:4px 0; line-height:1.5; overflow-wrap:anywhere; }
   .dn-crumbs button { text-align:left; }
   .dn-crumbs, .dn-crumbs button { color:var(--fg,#000); }
   .dn-crumbs button:hover { color:var(--fg,#000); text-decoration:underline; }
   .dn-head .dn-btn { color:var(--accent,#36f); white-space:nowrap; text-decoration:none; }
   .dn-head .dn-btn svg { width:.85em; height:.85em; margin-left:4px; vertical-align:-1px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
-  .dn-status.err { color:#e5484d; }
+  /* Tucked under the header buttons, outside the layout: it takes no width from the breadcrumbs,
+     and changing it can't re-wrap them (which would shove the text being typed up or down).
+     Error messages are too long for that spot, so they join the row and may grow it. */
+  .dn-status { position:absolute; right:4px; bottom:0; font-size:.65rem; line-height:1; white-space:nowrap; pointer-events:none; }
+  .dn-status.err { position:static; white-space:normal; pointer-events:auto; font-size:inherit; line-height:inherit; color:#e5484d; }
   /* Editing toolbar: a bar along the bottom of the card, like Dynalist's mobile view. It sticks to
      the bottom of the screen (above the phone keyboard, via --kb) while the card runs past it. */
   .dn-tools { position:sticky; bottom:var(--kb,0px); z-index:5; display:flex; align-items:center; justify-content:space-around;
