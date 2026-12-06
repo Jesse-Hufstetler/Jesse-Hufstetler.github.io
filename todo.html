@@ -7,6 +7,7 @@
 <title>To-Do</title>
 <style>
   :root {
+    color-scheme:light dark;
     --bg:#fafafa; --fg:#1b1b1f; --muted:#6b6b76; --line:#d8d8de; --accent:#2f6fed;
     --row-l:.9; --row-c:.07; --row-fg:#1b1b1f;
     --pill-bg:rgba(255,255,255,.8); --pill-fg:#1b1b1f;
@@ -21,6 +22,15 @@
     }
   }
   * { box-sizing: border-box; }
+  /* Thin, rounded scrollbars with no arrows or track. The standard properties are only for
+     browsers without ::-webkit-scrollbar (Firefox): in Chrome they would override it. */
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:rgba(127,127,127,.35); border-radius:4px; }
+  ::-webkit-scrollbar-thumb:hover { background:rgba(127,127,127,.6); }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width:thin; scrollbar-color:rgba(127,127,127,.45) transparent; }
+  }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.35 system-ui, sans-serif; }
   main { max-width:760px; margin:0 auto; padding:16px; }
@@ -111,13 +121,15 @@
      at the top, so the "show first" switch isn't needed. */
   @media (min-width:900px) {
     main:has(#app:not([hidden])) { max-width:none; height:100vh; height:100dvh; padding-bottom:0; display:flex; flex-direction:column; }
-    #app { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); column-gap:20px; }
+    #app { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); column-gap:8px; }
     #msg { margin:0; }
     #msg:empty { min-height:0; }
     #firstSwitch { display:none; }
-    #app #tasks, #app #side { min-height:0; overflow:hidden auto; overscroll-behavior:contain; }
+    #app #tasks, #app #side { min-height:0; overflow:hidden auto; overscroll-behavior:contain;
+      padding-right:12px; scrollbar-gutter:stable; }   /* keeps cards clear of the scrollbar */
     #app #tasks { padding-bottom:16px; }
-    #app #tasks { grid-column:1; grid-row:1; margin-top:0; }
+    #app #tasks::-webkit-scrollbar-track, #app #side::-webkit-scrollbar-track { margin-bottom:8px; }   /* thumb stops short of the window edge */
+    #app #tasks, #app.dyn-first #tasks { grid-column:1; grid-row:1; margin-top:0; }   /* no stacking gap here, whichever goes first */
     #app #side { grid-column:2; grid-row:1; display:flex; flex-direction:column; }
     #side > * { flex:none; }
     #app #side #clockCard { display:flex; justify-content:center; align-items:center; gap:12px; order:1; margin-top:0; }
