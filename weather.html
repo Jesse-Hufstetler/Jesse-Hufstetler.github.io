@@ -125,12 +125,54 @@ const pessWarn = applied => applied ? ` <span class="pw">⚠</span>` : '';
 const pessLabel = () => { $('pv').textContent = st.pess === 0 ? 'off' : `20→${Math.round(remap(.2, pessN()) * 100)}%`; $('pc').title = `Forecast rain chance (across) → shown rain chance (up). 20% reads as ${Math.round(remap(.2, pessN()) * 100)}%, 50% as ${Math.round(remap(.5, pessN()) * 100)}%.`; };
 
 // ---- gradient ----
-function colorAt(m, v) {
+function baseColor(m, v) {
   const a = m.st; if (v <= a[0].v) return a[0].c; if (v >= a[a.length - 1].v) return a[a.length - 1].c;
   let i = 1; while (a[i].v < v) i++;
   const p = a[i - 1], q = a[i], f = (v - p.v) / (q.v - p.v);
   return [0, 1, 2].map(j => Math.round(p.c[j] + (q.c[j] - p.c[j]) * f));
 }
+// Freezing shift: the actual air temperature (not feels-like) turns the OKLCH hue of the marked metrics (temp, feels like, rain chance).
+// f is 0 (no shift) .. 1 (full shift); colorAt(m, v, f) is the color for value v with that much of the shift applied.
+const FZ = D.freeze || { hi: 33, lo: 31, hue: 75 };
+const frzOf = t => t == null ? 0 : Math.min(1, Math.max(0, (FZ.hi - t) / (FZ.hi - FZ.lo)));
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const fromLin = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+const labToLin = (L, a, b) => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+};
+function oklabOf(c) {
+  const [r, g, b] = c.map(toLin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function hueShift(c, deg) {
+  const [L, A, B] = oklabOf(c);
+  const C = Math.hypot(A, B), H = Math.atan2(B, A) + deg * Math.PI / 180, ca = C * Math.cos(H), cb = C * Math.sin(H);
+  const fits = x => x.every(v => v >= -0.0005 && v <= 1.0005);
+  let k = 1, lin = labToLin(L, ca, cb);
+  if (!fits(lin)) {   // outside what a screen can show: keep lightness and hue, lose chroma until it fits
+    let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const t = (lo + hi) / 2; fits(labToLin(L, ca * t, cb * t)) ? lo = t : hi = t; }
+    k = lo; lin = labToLin(L, ca * k, cb * k);
+  }
+  return lin.map(v => Math.round(Math.min(255, Math.max(0, fromLin(Math.min(1, Math.max(0, v)))))));
+}
+// freeze:true shifts every color. freeze:'away' (rain chance) shifts only colors that have moved away from the metric's lowest-value color,
+// so a green 0% stays green and the shift fades in as the gradient starts to mean "rain": none up to FZ.away[0] apart in OKLab, all of it from FZ.away[1].
+const awayOf = (m, c) => {
+  const a = m.lab0 || (m.lab0 = oklabOf(m.st[0].c)), b = oklabOf(c), d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), [lo, hi] = FZ.away || [0.01, 0.08];
+  return Math.min(1, Math.max(0, (d - lo) / (hi - lo)));
+};
+const shiftDeg = (m, c, f) => f > 0 && m.freeze ? FZ.hue * f * (m.freeze === 'away' ? awayOf(m, c) : 1) : 0;
+function colorAt(m, v, f = 0) {
+  const c = baseColor(m, v), deg = shiftDeg(m, c, f);
+  return deg > 0.05 ? hueShift(c, deg) : c;
+}
+// Actual temperature per source and time span (worst = coldest case, like everything else here), and across all sources.
+const tempM = D.metrics.find(m => m.key === 'temp'), tempBy = Object.fromEntries((byMetric.temp || []).map(s => [s.src, s]));
+const tempAt = (src, a, b) => { const s = tempBy[src], p = s && tempM && pick(s.s, a, b, tempM); return p ? p[2] : null; };
+const consTemp = (a, b) => { const v = Object.keys(tempBy).map(k => tempAt(k, a, b)).filter(x => x != null); return v.length ? mean(v) : null; };
+const frzTip = (m, v, f) => { const d = shiftDeg(m, baseColor(m, v), f); return d >= 0.5 ? ` · freezing: hue turned ${Math.round(d)}°` : ''; };
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 const ink = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) > 140 ? '#000' : '#fff';
 
@@ -239,6 +281,11 @@ function drawKey(m, y0) {   // metric title in the gutter + gradient legend bar 
   ctx.font = '9px system-ui'; ctx.fillStyle = T.dim; let lx = -99;
   for (const s of m.st) { const x = GUT + (s.v - lo) / (hi - lo) * (LW - 1); if (x - lx < 22) continue; lx = x; ctx.textAlign = 'center'; ctx.fillText(s.v, x, y0 + 23); }
   ctx.textAlign = 'left';
+  if (m.freeze) {   // warn that the colors above aren't always what's drawn
+    const full = `❄ Hue shifts ${FZ.hue}° whenever the actual temperature is below freezing (${FZ.hi}→${FZ.lo}°F)` + (m.freeze === 'away' ? ', except the no-rain colors' : '');
+    ctx.font = '10px system-ui'; const x = GUT + LW + 12, room = GUT + W + PADR - x;
+    ctx.fillText(ctx.measureText(full).width <= room ? full : '❄ Hue shifts below freezing', x, y0 + 11);
+  }
 }
 function drawKeyInline(m, x0, y0) {   // collapsed mode: title above the bar, stop values below
   ctx.font = '600 11px system-ui'; ctx.fillStyle = T.fg; ctx.textAlign = 'left'; ctx.fillText(`${m.label} (${m.unit})`, x0, y0 + 11);
@@ -246,6 +293,7 @@ function drawKeyInline(m, x0, y0) {   // collapsed mode: title above the bar, st
   for (let i = 0; i < KW; i++) { ctx.fillStyle = rgb(colorAt(m, lo + (hi - lo) * i / (KW - 1))); ctx.fillRect(x0 + i, y0 + 16, 1.5, 9); }
   ctx.font = '9px system-ui'; ctx.fillStyle = T.dim; let lx = -99;
   for (const s of m.st) { const x = x0 + (s.v - lo) / (hi - lo) * (KW - 1); if (x - lx < 22) continue; lx = x; ctx.textAlign = 'center'; ctx.fillText(s.v, x, y0 + 35); }
+  if (m.freeze) { ctx.textAlign = 'right'; ctx.fillText('❄ hue shifts below freezing', x0 + KW, y0 + 11); }   // the colors above aren't always what's drawn
   ctx.textAlign = 'left';
 }
 function runs(y, h, n, colorOf, pad = 0.4) {   // paints n device-pixel columns, merging equal neighbours (pad hides seams; use 0 for translucent fills)
@@ -265,6 +313,8 @@ function draw() {
   ctx.clearRect(0, 0, cssW, TOTAL);
   const N = Math.round(W * dpr), span = i => [NOW + tOf(i / N), NOW + tOf((i + 1) / N)];
   ctx.textBaseline = 'alphabetic';
+  // how far into the freezing shift each time column is, from the consensus actual temperature
+  const frz = blocks.some(b => b.m.freeze) ? Array.from({ length: N }, (_, i) => { const [a, b] = span(i); return frzOf(consTemp(a, b)); }) : new Array(N).fill(0);
 
   // collapsed mode: all the color keys live above the chart
   if (legends.length) {
@@ -322,15 +372,19 @@ function draw() {
       const vals = ps.map(p => p[2]);
       cons[i] = vals.length ? [Math.min(...vals), avgOf(m, ps), Math.max(...vals)] : null;
     }
-    runs(y, lh, N, i => cons[i] ? rgb(colorAt(m, cons[i][0])) : null);
-    runs(y + lh, mh, N, i => cons[i] ? rgb(colorAt(m, cons[i][1])) : null);
-    runs(y + lh + mh, lh, N, i => cons[i] ? rgb(colorAt(m, cons[i][2])) : null);
+    runs(y, lh, N, i => cons[i] ? rgb(colorAt(m, cons[i][0], frz[i])) : null);
+    runs(y + lh, mh, N, i => cons[i] ? rgb(colorAt(m, cons[i][1], frz[i])) : null);
+    runs(y + lh + mh, lh, N, i => cons[i] ? rgb(colorAt(m, cons[i][2], frz[i])) : null);
     y += 2 * lh + mh + GAP;
 
     ctx.font = '11px system-ui';
     if (st.showSrc) for (const s of rows) {
       ctx.fillStyle = T.dim; ctx.fillText(D.sources[srcIdx[s.src]].name, 0, y + ROW - 3);
-      runs(y, ROW, N, i => { const [a, b] = span(i), p = pick(s.s, a, b, m); return p ? rgb(colorAt(m, p[2])) : null; });
+      runs(y, ROW, N, i => {
+        const [a, b] = span(i), p = pick(s.s, a, b, m); if (!p) return null;
+        const t = m.freeze ? tempAt(s.src, a, b) : null;   // this source's own temperature, else the consensus
+        return rgb(colorAt(m, p[2], t == null ? frz[i] : frzOf(t)));
+      });
       y += ROW + GAP;
     }
   }
@@ -364,10 +418,11 @@ function panel(t) {
     if (!st.on.has(m.key) || !byMetric[m.key]) continue;
     const vals = {}; for (const s of byMetric[m.key]) { const p = pick(s.s, t, t + 1, m); if (p) vals[s.src] = p; }
     const all = Object.values(vals).map(p => p[2]);
-    const cell = (v, title) => { if (v == null) return '<td class="dim">–</td>'; const c = colorAt(m, v); return `<td class="v" title="${title || ''}" style="background:${rgb(c)};color:${ink(c)}">${v.toFixed(m.dec)}</td>`; };
+    const cf = m.freeze ? frzOf(consTemp(t, t + 1)) : 0;
+    const cell = (v, title, f = cf) => { if (v == null) return '<td class="dim">–</td>'; const c = colorAt(m, v, f); return `<td class="v" title="${(title || '') + frzTip(m, v, f)}" style="background:${rgb(c)};color:${ink(c)}">${v.toFixed(m.dec)}</td>`; };
     h += `<tr><td class="m">${m.label} <span class="dim">${m.unit}</span>${m.key === 'pop' ? pessWarn(Object.values(vals).some(p => p[3] != null && p[2] !== p[3])) : ''}</td>` +
       cell(all.length ? avgOf(m, Object.values(vals)) : null, all.length ? `range ${Math.min(...all).toFixed(m.dec)} – ${Math.max(...all).toFixed(m.dec)}` : '') +
-      used.map(s => { const p = vals[s.id]; return cell(p ? p[2] : null, p ? `${fClock.format(p[0] * 1000)} – ${fClock.format(p[1] * 1000)} (${rel(p[1] - p[0])} span)` : ''); }).join('') + '</tr>';
+      used.map(s => { const p = vals[s.id]; const own = m.freeze && p ? tempAt(s.id, t, t + 1) : null; return cell(p ? p[2] : null, p ? `${fClock.format(p[0] * 1000)} – ${fClock.format(p[1] * 1000)} (${rel(p[1] - p[0])} span)` : '', own == null ? cf : frzOf(own)); }).join('') + '</tr>';
   }
   $('tbl').innerHTML = h + '</table>';
   $('panel').style.setProperty('--dark', (1 - lightAt(t)).toFixed(3));

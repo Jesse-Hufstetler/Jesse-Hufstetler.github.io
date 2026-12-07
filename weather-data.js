@@ -7,15 +7,21 @@ const KEY_STORE = 'owmKey';
 
 // ───────────── config (mirrors the LINQPad script) ─────────────
 const HORIZON_DAYS = 10;
-const TEMP_STOPS = [[-10,'#ffffff'],[16,'#e1c1fc'],[31,'#b0adff'],[33,'#67c1ff'],[58,'#0ed3c3'],[75,'#79cf82'],[80,'#b1c65d'],[85,'#d4b541'],[93,'#ea7311'],[100,'#ce3b33'],[106,'#7a1424'],[115,'#120202']];
+// No freezing jump in these stops: the page adds it (see FREEZE) wherever the actual air temperature is at or below freezing.
+const TEMP_STOPS = [[-10,'#ffffff'],[16,'#a2d7ff'],[33,'#67c1ff'],[58,'#0ed3c3'],[75,'#79cf82'],[80,'#b1c65d'],[85,'#d4b541'],[93,'#ea7311'],[100,'#ce3b33'],[106,'#7a1424'],[115,'#120202']];
+// Freezing shift: metrics marked freeze:true have their color's OKLCH hue turned by `hue` degrees whenever the ACTUAL temperature
+// (not feels-like) is cold. No shift at `hi` °F and above, full shift at `lo` °F and below, a straight ramp in between.
+// freeze:'away' (rain chance) shifts only colors that have moved away from the metric's lowest-value color, so the "no rain" green
+// stays green: no shift while a color is within away[0] of that first stop (OKLab distance), full shift from away[1] on.
+const FREEZE = { hi: 33, lo: 31, hue: 75, away: [0.01, 0.08] };
 const METRICS = [
-  { key:'temp',  label:'Temperature', unit:'°F',   dec:0, good:[65,75],   stops:TEMP_STOPS },
-  { key:'feels', label:'Feels like',  unit:'°F',   dec:0, good:[65,75],   stops:TEMP_STOPS },
+  { key:'temp',  label:'Temperature', unit:'°F',   dec:0, good:[65,75],   freeze:true, stops:TEMP_STOPS },
+  { key:'feels', label:'Feels like',  unit:'°F',   dec:0, good:[65,75],   freeze:true, stops:TEMP_STOPS },
   { key:'dew',   label:'Dew point',   unit:'°F',   dec:0, good:[40,60],   stops:[[0,'#ffffff'],[14,'#f8cdff'],[31,'#bcaeff'],[33,'#71bfff'],[36,'#00cfdf'],[40,'#6fd08a'],[60,'#6fd08a'],[63,'#b3c558'],[65,'#d2b641'],[72,'#d78832'],[76,'#8c3400'],[80,'#2f0000']] },
   { key:'wind',  label:'Wind',        unit:'mph',  dec:0, good:[0,10],    stops:[[0,'#6fd08a'],[10,'#6fd08a'],[15,'#f3d34a'],[25,'#f08a24'],[35,'#d61f1f'],[50,'#6b0a3a']] },
   { key:'gust',  label:'Gusts',       unit:'mph',  dec:0, good:[0,15],    stops:[[0,'#6fd08a'],[15,'#6fd08a'],[25,'#f3d34a'],[35,'#f08a24'],[45,'#d61f1f'],[60,'#6b0a3a']] },
-  { key:'pop',   label:'Rain chance', unit:'%',    dec:0, good:[0,15],    stops:[[0,'#6fd08a'],[23,'#6dd08b'],[25,'#00cbb8'],[29,'#00b3d9'],[34,'#2b90d7'],[37,'#4170c9'],[64,'#363aaa'],[86,'#170092'],[100,'#0a0066']] },
-  { key:'rain',  label:'Rain rate',   unit:'in/hr',dec:2, good:[0,0.004], stops:[[0,'#6fd08a'],[0.004,'#6fd08a'],[0.02,'#6fb1ff'],[0.1,'#2f6be0'],[0.3,'#6a2fd6'],[1,'#d61f1f']] },
+  { key:'pop',   label:'Rain chance', unit:'%',    dec:0, good:[0,15],    freeze:'away', stops:[[0,'#6fd08a'],[23,'#6dd08b'],[25,'#00cbb8'],[29,'#00b3d9'],[34,'#2b90d7'],[37,'#4170c9'],[64,'#363aaa'],[86,'#170092'],[100,'#0a0066']] },
+  { key:'rain',  label:'Rain rate',   unit:'in/hr',dec:2, good:[0,0.004], freeze:'away', stops:[[0,'#6fd08a'],[0.004,'#6fd08a'],[0.02,'#6fb1ff'],[0.1,'#2f6be0'],[0.3,'#6a2fd6'],[1,'#d61f1f']] },
   { key:'cloud', label:'Cloud cover', unit:'%',    dec:0, good:[0,100],   stops:[[0,'#6fd08a'],[50,'#a6b9ad'],[100,'#576360']] },
 ];
 const SOURCES = [
@@ -271,7 +277,7 @@ async function main() {
   if (!series.length) { $('msg').textContent = 'No forecast data came back. ' + warnings.join(' | '); return; }
 
   start({ place: loc.name, lat: loc.lat, lon: loc.lon, generated: NOW, tz: extra.tz, horizonDays: HORIZON_DAYS, warnings,
-          metrics: METRICS, sources: SOURCES, series: series.map(s => ({ src: s.src, metric: s.metric, s: s.s })), sun: extra.sun });
+          metrics: METRICS, freeze: FREEZE, sources: SOURCES, series: series.map(s => ({ src: s.src, metric: s.metric, s: s.s })), sun: extra.sun });
 }
 main();
 })();
