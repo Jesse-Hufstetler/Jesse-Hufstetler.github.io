@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epoch Slider</title>
+<style>
+  :root {
+    --bg:#f2f2f2; --card:#ffffff; --border:#d4d4d4; --text:#1a1a1a; --muted:#666666;
+    --btn:#e4e4e4; --btnh:#d2d2d2; --input:#ffffff; --on:#1a1a1a; --off:#b0b0b0; --accent:#808080;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#161616; --card:#202020; --border:#363636; --text:#e8e8e8; --muted:#999999;
+      --btn:#333333; --btnh:#444444; --input:#161616; --on:#e8e8e8; --off:#585858; --accent:#808080;
+      color-scheme: dark;
+    }
+  }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 12px 16px; }
+  main { display: flex; flex-direction: column; gap: 10px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: stretch; }
+  .row.two { grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: .85rem; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .label { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+  .val { font-family: ui-monospace, Consolas, monospace; font-size: 1.15rem; word-break: break-all; }
+  .big { font-size: 1.6rem; }
+  input[type=range] { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  button, select { background: var(--btn); color: var(--text); border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: .85rem; }
+  button:hover { background: var(--btnh); }
+  input[type=number] { background: var(--input); color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; font-family: ui-monospace, Consolas, monospace; width: 12em; }
+  #store { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 0 24px; }
+  .st { padding: 8px 0; border-top: 1px solid var(--border); }
+  .st .nm { font-weight: 600; } .st .nt { color: var(--muted); font-size: .8rem; margin-bottom: 4px; }
+  .st .mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; word-break: break-all; }
+  .st .mono > span:first-child { color: var(--muted); display: inline-block; min-width: 3.2em; }
+  .by, .nb { white-space: nowrap; }
+  #utc, #loc { word-break: normal; }
+  .binline { white-space: nowrap; }
+  .bw { display: inline-block; vertical-align: top; }
+  .val.bits, .st .mono.bits { word-break: normal; }
+  .bits { letter-spacing: .08em; }
+  .bits .b1 { color: var(--on); font-weight: 700; } .bits .b0 { color: var(--off); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Epoch Slider</h1></header>
+  <div class="sub">Slide through Unix timestamps (seconds since 1970-01-01 00:00:00 UTC). Arrow keys nudge by 1 s when the slider is focused.</div>
+
+  <div class="card wide">
+    <div class="label">Unix timestamp</div>
+    <div class="val big" id="ts"></div>
+    <input type="range" id="slider" min="0" max="4294967295" step="1" value="0">
+    <div class="ends"><span>1970-01-01</span><span>2106-02-07 (2³² − 1)</span></div>
+    <div class="btns">
+      <button data-d="-86400">−1 day</button><button data-d="-3600">−1 hr</button><button data-d="-60">−1 min</button><button data-d="-1">−1 s</button>
+      <button data-d="1">+1 s</button><button data-d="60">+1 min</button><button data-d="3600">+1 hr</button><button data-d="86400">+1 day</button>
+      <button id="now">Now</button>
+      <button id="y2k38">2038 rollover</button>
+      <label style="margin-left:auto">Jump: <input type="number" id="num" min="0" max="4294967295"></label>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card"><div class="label">UTC</div><div class="val" id="utc"></div></div>
+    <div class="card"><div class="label" id="tzlabel">Local</div><div class="val" id="loc"></div></div>
+    <div class="card">
+      <div class="label">Date integer — UTC (YYYYMMDD)</div><div class="val" id="di-utc"></div>
+      <div class="label" style="margin-top:10px">Date integer — local</div><div class="val" id="di-loc"></div>
+    </div>
+    <div class="card">
+      <div class="label">Date-time integer — UTC (YYYYMMDDhhmmss)</div><div class="val" id="dti-utc"></div>
+      <div class="label" style="margin-top:10px">Date-time integer — local</div><div class="val" id="dti-loc"></div>
+    </div>
+  </div>
+
+  <div class="row two">
+  <div class="card">
+    <div class="label">Binary (32-bit Unix seconds)</div>
+    <div class="val bits" id="bin"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Version stamp (epoch ms, last digit dropped, split 2 · 2 · 4 · 4)</div>
+    <div class="val big" id="ver"></div>
+    <div class="val" id="verdigits" style="margin-top:6px;color:var(--muted);font-size:.9rem"></div>
+    <div class="btns" style="align-items:center">
+      <label>Milliseconds within the second: <input type="number" id="subms" min="0" max="990" step="10" value="0" style="width:5em"></label>
+      <label><input type="checkbox" id="verstrip"> strip leading zeros in each field</label>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="card wide">
+    <div class="label">How this moment is stored in the wild</div>
+    <div id="store"></div>
+  </div>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const slider = $('slider'), num = $('num');
+const MAX = 4294967295;
+const p = (n, w = 2) => String(n).padStart(w, '0');
+const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone;
+$('tzlabel').textContent = 'Local (' + tzName + ')';
+
+function offsetStr(d) {
+  const o = -d.getTimezoneOffset(), s = o < 0 ? '-' : '+', a = Math.abs(o);
+  return 'UTC' + s + p(Math.floor(a / 60)) + ':' + p(a % 60);
+}
+function parts(d, utc) {
+  return utc
+    ? [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()]
+    : [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
+}
+const ampm = ([,, , h, mi, s]) => `${h % 12 || 12}:${p(mi)}:${p(s)} ${h < 12 ? 'AM' : 'PM'}`;
+const fmt = ([y, mo, d, h, mi, s]) => `${p(y, 4)}-${p(mo)}-${p(d)} ${p(h)}:${p(mi)}:${p(s)}`;
+const dateInt = ([y, mo, d]) => y * 10000 + mo * 100 + d;
+const dtInt = ([y, mo, d, h, mi, s]) => dateInt([y, mo, d]) * 1000000 + h * 10000 + mi * 100 + s;
+
+function render(t) {
+  t = Math.max(0, Math.min(MAX, Math.round(t)));
+  const d = new Date(t * 1000);
+  const u = parts(d, true), l = parts(d, false);
+  $('ts').textContent = t;
+  if (+slider.value !== t) slider.value = t;
+  if (document.activeElement !== num) num.value = t;
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  $('utc').innerHTML = `<div class="nb">${days[d.getUTCDay()]} ${fmt(u)} UTC</div><div class="nb">${ampm(u)}</div>`;
+  $('loc').innerHTML = `<div class="nb">${days[d.getDay()]} ${fmt(l)} ${offsetStr(d)}</div><div class="nb">${ampm(l)}</div>`;
+  $('bin').innerHTML = '<div class="binline">' + t.toString(2).padStart(32, '0').match(/.{8}/g)
+    .map(b => '<span class="by">' + b.replace(/[01]/g, c => `<span class="b${c}">${c}</span>`) + '</span>').join(' ') + '</div>';
+  $('di-utc').textContent = dateInt(u);
+  $('di-loc').textContent = dateInt(l);
+  $('dti-utc').textContent = dtInt(u);
+  $('dti-loc').textContent = dtInt(l);
+  const sub = Math.max(0, Math.min(999, Math.floor(+$('subms').value || 0)));
+  const ms = t * 1000 + sub;
+  const dig = String(Math.floor(ms / 10)).padStart(12, '0');
+  const f = [dig.slice(0, 2), dig.slice(2, 4), dig.slice(4, 8), dig.slice(8)];
+  const strip = $('verstrip').checked;
+  const shown = f.map(x => x === '' ? '∅' : strip ? String(+x) : x);
+  $('ver').textContent = shown.join('.');
+  $('verdigits').textContent = 'major ' + f[0] + ' · minor ' + f[1] + ' · revision ' + f[2] + ' · build ' + f[3] + '   (from ' + ms + ' ms)';
+  renderStore(t, sub);
+  history.replaceState(null, '', '#' + t);
+}
+
+slider.addEventListener('input', () => render(+slider.value));
+num.addEventListener('input', () => { if (num.value !== '') render(+num.value); });
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => render(+slider.value + +b.dataset.d));
+$('now').onclick = () => render(Date.now() / 1000);
+$('y2k38').onclick = () => render(2147483647);
+
+['subms','verstrip'].forEach(i => $(i).addEventListener('input', () => render(+slider.value)));
+function dbl(x) {
+  const dv = new DataView(new ArrayBuffer(8)); dv.setFloat64(0, x);
+  return dv.getBigUint64(0);
+}
+function renderStore(t, sub) {
+  const T = BigInt(t), S = BigInt(sub);
+  const ms = T * 1000n + S;
+  const sec = t + sub / 1000;
+  const rows = [
+    ['Unix time, signed 32-bit int', 'Classic C time_t on older systems, many file formats and databases. Overflows on 2038-01-19 and wraps negative (shown wrapped).', 32, T, true],
+    ['Unix time, unsigned 32-bit int', 'Same seconds, but with no sign bit, so it lasts until 2106.', 32, T, false],
+    ['Unix time, 64-bit int (seconds)', 'Modern time_t on 64-bit Linux/macOS. Whole seconds only.', 64, T, true],
+    ['Unix milliseconds, 64-bit int', 'JavaScript Date.now(), Java System.currentTimeMillis(), most JSON APIs.', 64, ms, true],
+    ['Unix microseconds, 64-bit int', 'Python datetime internals, Linux timeval, Kafka/Parquet timestamps.', 64, ms * 1000n, true],
+    ['Unix nanoseconds, 64-bit int', 'Go time.UnixNano(), Linux timespec. 64 bits overflows in 2262.', 64, ms * 1000000n, true],
+    ['Windows FILETIME', '100 ns ticks since 1601-01-01 UTC. NTFS, Win32 APIs.', 64, ms * 10000n + 116444736000000000n, false],
+    ['.NET DateTime ticks', '100 ns ticks since 0001-01-01 (Kind flags in the top 2 bits are omitted here).', 64, ms * 10000n + 621355968000000000n, false],
+    ['NTP timestamp', '32-bit seconds since 1900-01-01 + 32-bit binary fraction. The seconds field wraps in 2036 (shown wrapped).', 64,
+      (BigInt.asUintN(32, T + 2208988800n) << 32n) | ((S << 32n) / 1000n), false],
+    ['PostgreSQL timestamp', 'Microseconds since 2000-01-01 UTC, signed 64-bit.', 64, ms * 1000n - 946684800000000n, true],
+    ['Apple / Cocoa absolute time', 'Double: seconds since 2001-01-01 UTC (NSDate, Core Data).', 64, dbl(sec - 978307200), false, true],
+    ['Excel / spreadsheet serial', 'Double: days since 1899-12-30, time of day as the fraction.', 64, dbl(sec / 86400 + 25569), false, true],
+  ];
+  const grp = b => '<span class="bw">' + b.match(/.{32}/g).map(l => '<div>' + l.match(/.{8}/g).map(x => '<span class="by">' + x + '</span>').join(' ') + '</div>').join('') + '</span>';
+  $('store').innerHTML = rows.map(([nm, nt, bits, v, signed, isD]) => {
+    let dec;
+    if (isD) { const dv = new DataView(new ArrayBuffer(8)); dv.setBigUint64(0, v); dec = String(dv.getFloat64(0)); }
+    else dec = (signed ? BigInt.asIntN(bits, v) : BigInt.asUintN(bits, v)).toString();
+    const u = BigInt.asUintN(bits, v);
+    return `<div class="st"><div class="nm">${nm}</div><div class="nt">${nt}</div>
+      <div class="mono"><span>dec</span>${dec}</div>
+      <div class="mono"><span>hex</span>0x${u.toString(16).toUpperCase().padStart(bits / 4, '0')}</div>
+      <div class="mono bits"><span>bin</span>${grp(u.toString(2).padStart(bits, '0'))}</div></div>`;
+  }).join('');
+}
+
+const h = parseInt(location.hash.slice(1), 10);
+render(Number.isFinite(h) ? h : Date.now() / 1000);
+</script>
+</body>
+</html>
