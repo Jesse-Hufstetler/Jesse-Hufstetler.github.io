@@ -30,6 +30,10 @@
   .big { font-size: 1.6rem; }
   input[type=range] { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); }
   input[type=checkbox] { accent-color: var(--accent); }
+  #ruler { position: relative; height: 34px; margin: 0 8px; }
+  #ruler i { position: absolute; top: 0; width: 1px; background: var(--muted); }
+  #ruler i.y { height: 5px; opacity: .5; } #ruler i.f { height: 9px; opacity: .8; } #ruler i.d { height: 14px; }
+  #ruler b { position: absolute; top: 16px; transform: translateX(-50%); font-weight: 400; font-size: .72rem; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
   .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; }
   .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   button, select { background: var(--btn); color: var(--text); border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: .85rem; }
@@ -58,6 +62,7 @@
     <div class="label">Unix timestamp</div>
     <div class="val big" id="ts"></div>
     <input type="range" id="slider" min="0" max="4294967295" step="1" value="0">
+    <div id="ruler"></div>
     <div class="ends"><span>1970-01-01</span><span>2106-02-07 (2³² − 1)</span></div>
     <div class="btns">
       <button data-d="-86400">−1 day</button><button data-d="-3600">−1 hr</button><button data-d="-60">−1 min</button><button data-d="-1">−1 s</button>
@@ -199,6 +204,23 @@ function renderStore(t, sub) {
   }).join('');
 }
 
+function drawRuler() {
+  const el = $('ruler'), W = el.clientWidth, pxPerYear = W / 136.1;
+  const labelStep = pxPerYear * 10 >= 44 ? 10 : pxPerYear * 20 >= 44 ? 20 : 50;
+  let html = '';
+  for (let y = 1970; y <= 2106; y++) {
+    const x = Date.UTC(y, 0, 1) / 1000 / MAX * 100;
+    if (x > 100) break;
+    const dec = y % 10 === 0, lab = y % labelStep === 0;
+    const cls = dec ? 'd' : y % 5 === 0 ? 'f' : 'y';
+    if (pxPerYear < 3 && !dec && cls === 'y') continue;
+    html += `<i class="${cls}" style="left:${x}%"></i>`;
+    if (lab) html += `<b style="left:${x}%">${y}</b>`;
+  }
+  el.innerHTML = html;
+}
+addEventListener('resize', drawRuler);
+drawRuler();
 const h = parseInt(location.hash.slice(1), 10);
 render(Number.isFinite(h) ? h : Date.now() / 1000);
 </script>
