@@ -34,6 +34,7 @@
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.35 system-ui, sans-serif; }
   main { max-width:760px; margin:0 auto; padding:16px; }
+  @media (max-width:899px) { main { padding-left:8px; padding-right:8px; } }   /* single-column layout: less side margin */
   header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   h1 { font-size:1.2rem; margin:0; }
   form { display:flex; gap:8px; }
@@ -78,7 +79,7 @@
   #app { display:flex; flex-direction:column; }
   #side { display:contents; }   /* only a real box (the right column) on wide screens */
   #tasks { order:1; margin-top:0; }
-  #linksSection { order:2; }
+  #linksSection { order:2; border:1px solid var(--line); border-radius:10px; padding:12px; }
   #dyn { order:3; }
   .foot { order:4; }
   #app.dyn-first #dyn { order:1; margin-top:0; }
@@ -95,12 +96,21 @@
   #confirmYes { background:none; border:1px solid #e5484d; color:#e5484d; }
   #confirmYes:disabled { opacity:.4; }
   .links a { color:var(--accent); }
-  @media (max-width:600px) { #dynCard { margin:0 -10px; } }
   .foot { text-align:center; margin-top:28px; }
   /* Clock: only shown in the two-column layout. Its digits scale with the card, so they fill it. */
   #clockCard { display:none; container-type:inline-size; border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
-  #clockTime { font-size:min(17cqw, 5.5rem); font-weight:600; line-height:1.1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  /* Seven-segment font (DSEG, SIL OFL) loaded from the jsDelivr CDN. */
+  @font-face { font-family:'DSEG7'; font-display:swap; src:url(https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2) format('woff2'); }
+  #clockTime { font-family:'DSEG7', system-ui, sans-serif; font-size:min(14cqw, 4.5rem); font-weight:700; line-height:1.1; white-space:nowrap; font-variant-numeric:tabular-nums; }
   #clockDate { font-size:min(8cqw, 2.5rem); white-space:nowrap; color:var(--muted); }
+  /* Calendar: two-column layout only. Months are outlined in their own colour, as on the Josh and Sadie dashboard. */
+  #calCard { display:none; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .cal { container-type:inline-size; position:relative; border-left:1px solid rgba(127,127,127,.22); border-top:1px solid rgba(127,127,127,.22); display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  #calLines path { fill:none; stroke-width:2; stroke-linecap:round; }
+  .cd { position:relative; aspect-ratio:1.15; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:7.5cqw; line-height:1;
+    border-right:1px solid rgba(127,127,127,.22); border-bottom:1px solid rgba(127,127,127,.22); }
+  .cd.we { background:rgba(127,127,127,.16); }
+  .cd.today { background:var(--fg); color:var(--bg); font-weight:700; }
   dialog h3 { font-size:.8rem; margin:0 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
   .group { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:12px; background:rgba(127,127,127,.07); }
   .group.inline { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; }
@@ -135,7 +145,8 @@
     #app #side #clockCard { display:flex; justify-content:center; align-items:center; gap:12px; order:1; margin-top:0; }
     #app #side #dyn { order:2; margin-top:20px; }
     #app #side #linksSection { order:3; margin-top:20px; }
-    #app #side .foot { order:4; margin:16px 0; }   /* not padding on #side: Dynalist's toolbar sticks flush to the bottom */
+    #app #side #calCard { display:block; order:4; margin-top:20px; }
+    #app #side .foot { order:5; margin:16px 0; }   /* not padding on #side: Dynalist's toolbar sticks flush to the bottom */
   }
 </style>
 </head>
@@ -177,6 +188,8 @@
         <div id="clockTime"></div>
         <div id="clockDate"></div>
       </section>
+
+      <section id="calCard" aria-label="Calendar"><div class="cal" id="cal"></div></section>
 
       <div class="foot"><button class="link" id="openSettings">Settings</button></div>
     </div>
@@ -747,12 +760,140 @@ function tick() {
 }
 setInterval(tick, 60e3);
 
+// Calendar card: a few weeks around today, each month outlined in its own colour, holidays as emoji.
+const CAL_BACK = 1, CAL_FWD = 5;   // weeks shown before / after the current week
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+function nthWeekday(y, m, dow, n) {   // n = 1..4 for the nth one, -1 for the last
+  if (n > 0) return new Date(y, m, 1 + (dow - new Date(y, m, 1).getDay() + 7) % 7 + 7 * (n - 1), 12);
+  const last = new Date(y, m + 1, 0, 12);
+  return new Date(y, m, last.getDate() - (last.getDay() - dow + 7) % 7, 12);
+}
+function easter(y) {   // Gregorian computus
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
+    f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    t = h + l - 7 * m + 114;
+  return new Date(y, Math.floor(t / 31) - 1, t % 31 + 1, 12);
+}
+const holidayCache = {};
+function holidays(y) {   // { 'y-m-d': [[emoji, name], …] }
+  if (holidayCache[y]) return holidayCache[y];
+  const map = {};
+  const add = (d, emoji, name) => (map[`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`] ||= []).push([emoji, name]);
+  const e = easter(y);
+  add(new Date(y, 0, 1, 12), '🎉', "New Year's Day");
+  add(nthWeekday(y, 2, 0, 2), '☀️', 'Daylight saving time starts');
+  add(addDays(e, -7), '🌴', 'Palm Sunday');
+  add(addDays(e, -2), '✝️', 'Good Friday');
+  add(e, '🌷', 'Easter');
+  add(nthWeekday(y, 4, 1, -1), '🎖️', 'Memorial Day');
+  add(new Date(y, 6, 4, 12), '🎆', 'Independence Day');
+  add(nthWeekday(y, 8, 1, 1), '👷', 'Labor Day');
+  add(nthWeekday(y, 10, 0, 1), '🍂', 'Daylight saving time ends');
+  add(nthWeekday(y, 10, 4, 4), '🦃', 'Thanksgiving');
+  add(new Date(y, 11, 25, 12), '🎄', 'Christmas');
+  return holidayCache[y] = map;
+}
+let calStamp = '', calMonths = [];
+function renderCal() {
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+  if (today.toDateString() === calStamp) return;   // only redraw when the date changes
+  calStamp = today.toDateString();
+  const start = addDays(today, -today.getDay() - 7 * CAL_BACK), rows = CAL_BACK + 1 + CAL_FWD, n = rows * 7;
+  const mk = d => d.getFullYear() * 12 + d.getMonth();
+  let html = '';
+  calMonths = [];
+  for (let i = 0; i < n; i++) {
+    const d = addDays(start, i), col = i % 7, key = mk(d);
+    const hol = holidays(d.getFullYear())[`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`];
+    const label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    html += `<div class="cd${col === 0 || col === 6 ? ' we' : ''}${i === 7 * CAL_BACK + today.getDay() ? ' today' : ''}" title="${label}${hol ? ' — ' + hol.map(h => h[1]).join(', ') : ''}">`
+      + (hol ? hol[0][0] : d.getDate()) + '</div>';
+    const last = calMonths[calMonths.length - 1];
+    if (last && last.key === key) last.b = i;
+    else calMonths.push({ key, a: i, b: i, hue: d.getMonth() * 30 });
+  }
+  // A month that continues past the visible edge runs off it: its outline is left open there.
+  const first = addDays(start, 0), end = addDays(start, n - 1);
+  for (const m of calMonths) {
+    m.openTop = m.a === 0 && first.getDate() !== 1;
+    m.openBottom = m.b === n - 1 && addDays(end, 1).getMonth() === end.getMonth();
+  }
+  $('cal').innerHTML = html + '<svg id="calLines" aria-hidden="true"></svg>';
+  drawCalLines();
+}
+
+// Month outlines: one rounded path per month, inset from the cells, drawn as an SVG over the grid.
+function drawCalLines() {
+  const cal = $('cal'), svg = $('calLines'), cell = cal.querySelector('.cd');
+  if (!svg || !cell) return;
+  const cw = cal.clientWidth / 7, ch = cell.offsetHeight, y0 = cell.offsetTop;
+  const rows = calMonths.length ? Math.ceil((calMonths[calMonths.length - 1].b + 1) / 7) : 0;
+  const INSET = 2, RADIUS = 5;
+  const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const unit = (p, q) => { const d = dist(p, q) || 1; return [(q[0] - p[0]) / d, (q[1] - p[1]) / d]; };
+  const noCollinear = (pts, closed) => pts.filter((p, i) => {
+    if (!closed && (i === 0 || i === pts.length - 1)) return true;
+    const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+    return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) !== 0;
+  });
+  // Moves every point inward by INSET (the polygon runs clockwise on screen, so inward is (-dy, dx)).
+  const inset = (pts, closed) => pts.map((p, i) => {
+    const edges = [];
+    if (closed || i > 0) edges.push(unit(pts[(i + pts.length - 1) % pts.length], p));
+    if (closed || i < pts.length - 1) edges.push(unit(p, pts[(i + 1) % pts.length]));
+    return [p[0] + INSET * edges.reduce((s, e) => s - e[1], 0), p[1] + INSET * edges.reduce((s, e) => s + e[0], 0)];
+  });
+  const round = (pts, closed) => {
+    let d = '';
+    pts.forEach((p, i) => {
+      if (!closed && (i === 0 || i === pts.length - 1)) { d += (i ? 'L' : 'M') + p[0] + ' ' + p[1]; return; }
+      const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+      const r1 = Math.min(RADIUS, dist(a, p) / 2), r2 = Math.min(RADIUS, dist(p, b) / 2);
+      const u1 = unit(p, a), u2 = unit(p, b);
+      d += (i ? 'L' : 'M') + (p[0] + u1[0] * r1) + ' ' + (p[1] + u1[1] * r1) + `Q${p[0]} ${p[1]} ${p[0] + u2[0] * r2} ${p[1] + u2[1] * r2}`;
+    });
+    return d + (closed ? 'Z' : '');
+  };
+  let paths = '';
+  for (const m of calMonths) {
+    const ra = Math.floor(m.a / 7), ca = m.a % 7, rb = Math.floor(m.b / 7), cb = m.b % 7;
+    // Clockwise outline of the month in cell units, as [corner list, index of the top edge's start, index of the bottom edge's start].
+    let v, top = 0, bottom;
+    if (ra === rb) { v = [[ca, ra], [cb + 1, ra], [cb + 1, ra + 1], [ca, ra + 1]]; bottom = 2; }
+    else { v = [[ca, ra], [7, ra], [7, rb], [cb + 1, rb], [cb + 1, rb + 1], [0, rb + 1], [0, ra + 1], [ca, ra + 1]]; bottom = 4; }
+    v = v.map(([x, y]) => [x * cw, y0 + y * ch]);
+    // Edge i runs from v[i] to v[i+1]. Drop the top and/or bottom edge where the month runs off the grid.
+    const runs = [];   // each run: vertex list plus how its two ends should be extended (-1 up, 1 down, 0 closed)
+    const open = [m.openTop ? top : -1, m.openBottom ? bottom : -1].filter(i => i >= 0).sort((p, q) => p - q);
+    if (!open.length) runs.push({ pts: v, closed: true });
+    else {
+      for (let k = 0; k < open.length; k++) {
+        const from = (open[k] + 1) % v.length, to = open[(k + 1) % open.length];
+        const pts = [];
+        for (let i = from; ; i = (i + 1) % v.length) { pts.push(v[i]); if (i === to) break; }
+        const edgeDir = e => (e === top ? -1 : 1);
+        runs.push({ pts, closed: false, startDir: edgeDir(open[k]), endDir: edgeDir(to) });
+      }
+    }
+    for (const run of runs) {
+      let pts = run.pts;
+      pts = noCollinear(pts, run.closed);
+      paths += `<path d="${round(inset(pts, run.closed), run.closed)}" stroke="hsl(${m.hue} 62% 52%)"/>`;
+    }
+  }
+  svg.setAttribute('style', `position:absolute;left:0;top:0;width:${cal.clientWidth}px;height:${y0 + rows * ch}px;overflow:visible;pointer-events:none`);
+  svg.innerHTML = paths;
+}
+new ResizeObserver(() => drawCalLines()).observe($('cal'));
+
 // Clock card: h:mm:ss (12 or 24 hour, whatever the device uses, without AM/PM) beside "Dec 5".
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 function clock() {
   const now = new Date();
   $('clockTime').textContent = timeFmt.formatToParts(now).filter(p => p.type !== 'dayPeriod').map(p => p.value).join('').trim();
   $('clockDate').textContent = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  renderCal();
   setTimeout(clock, 1000 - Date.now() % 1000);   // tick right as each second turns over
 }
 clock();
