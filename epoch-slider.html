@@ -56,12 +56,12 @@
 <body>
 <main>
   <header><h1>Epoch Slider</h1></header>
-  <div class="sub">Slide through Unix timestamps (seconds since 1970-01-01 00:00:00 UTC). Arrow keys nudge by 1 s when the slider is focused.</div>
+  <div class="sub">Slide through Unix timestamps (seconds since 1970-01-01 00:00:00 UTC). The slider moves in 10 ms steps, like the version stamp. Arrow keys nudge by 1 s (Shift: 10 ms) when it's focused.</div>
 
   <div class="card wide">
     <div class="label">Unix timestamp</div>
     <div class="val big" id="ts"></div>
-    <input type="range" id="slider" min="0" max="4294967295" step="1" value="0">
+    <input type="range" id="slider" min="0" max="429496729599" step="1" value="0">
     <div id="ruler"></div>
     <div class="ends"><span>1970-01-01</span><span>2106-02-07 (2³² − 1)</span></div>
     <div class="btns">
@@ -69,7 +69,7 @@
       <button data-d="1">+1 s</button><button data-d="60">+1 min</button><button data-d="3600">+1 hr</button><button data-d="86400">+1 day</button>
       <button id="now">Now</button>
       <button id="y2k38">2038 rollover</button>
-      <label style="margin-left:auto">Jump: <input type="number" id="num" min="0" max="4294967295"></label>
+      <label style="margin-left:auto">Jump: <input type="number" id="num" min="0" max="4294967295.99" step="0.01" style="width:13em"></label>
     </div>
   </div>
 
@@ -133,13 +133,17 @@ const fmt = ([y, mo, d, h, mi, s]) => `${p(y, 4)}-${p(mo)}-${p(d)} ${p(h)}:${p(m
 const dateInt = ([y, mo, d]) => y * 10000 + mo * 100 + d;
 const dtInt = ([y, mo, d, h, mi, s]) => dateInt([y, mo, d]) * 1000000 + h * 10000 + mi * 100 + s;
 
-function render(t) {
-  t = Math.max(0, Math.min(MAX, Math.round(t)));
+let cs = 0;   // the moment, in centiseconds (10 ms units), which is the resolution of the version stamp
+const CSMAX = MAX * 100 + 99;
+function render(sec) {
+  cs = Math.max(0, Math.min(CSMAX, Math.round(sec * 100)));
+  const t = Math.floor(cs / 100), sub = (cs % 100) * 10;
   const d = new Date(t * 1000);
   const u = parts(d, true), l = parts(d, false);
-  $('ts').textContent = t;
-  if (+slider.value !== t) slider.value = t;
-  if (document.activeElement !== num) num.value = t;
+  $('ts').textContent = t + '.' + String(sub).padStart(3, '0');
+  if (+slider.value !== cs) slider.value = cs;
+  if (document.activeElement !== num) num.value = (cs / 100).toFixed(2);
+  if (document.activeElement !== $('subms')) $('subms').value = sub;
   const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   $('utc').innerHTML = `<div class="nb">${days[d.getUTCDay()]} ${fmt(u)} UTC</div><div class="nb">${ampm(u)}</div>`;
   $('loc').innerHTML = `<div class="nb">${days[d.getDay()]} ${fmt(l)} ${offsetStr(d)}</div><div class="nb">${ampm(l)}</div>`;
@@ -149,7 +153,6 @@ function render(t) {
   $('di-loc').textContent = dateInt(l);
   $('dti-utc').textContent = dtInt(u);
   $('dti-loc').textContent = dtInt(l);
-  const sub = Math.max(0, Math.min(999, Math.floor(+$('subms').value || 0)));
   const ms = t * 1000 + sub;
   const dig = String(Math.floor(ms / 10)).padStart(12, '0');
   const f = [dig.slice(0, 2), dig.slice(2, 4), dig.slice(4, 8), dig.slice(8)];
@@ -158,16 +161,22 @@ function render(t) {
   $('ver').textContent = shown.join('.');
   $('verdigits').textContent = 'major ' + f[0] + ' · minor ' + f[1] + ' · revision ' + f[2] + ' · build ' + f[3] + '   (from ' + ms + ' ms)';
   renderStore(t, sub);
-  history.replaceState(null, '', '#' + t);
+  history.replaceState(null, '', '#' + (cs / 100));
 }
 
-slider.addEventListener('input', () => render(+slider.value));
+slider.addEventListener('input', () => render(+slider.value / 100));
+slider.addEventListener('keydown', e => {
+  const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  render(cs / 100 + dir * (e.shiftKey ? 0.01 : 1));
+});
 num.addEventListener('input', () => { if (num.value !== '') render(+num.value); });
-document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => render(+slider.value + +b.dataset.d));
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => render(cs / 100 + +b.dataset.d));
 $('now').onclick = () => render(Date.now() / 1000);
 $('y2k38').onclick = () => render(2147483647);
-
-['subms','verstrip'].forEach(i => $(i).addEventListener('input', () => render(+slider.value)));
+$('subms').addEventListener('input', () => render(Math.floor(cs / 100) + Math.max(0, Math.min(999, +$('subms').value || 0)) / 1000));
+$('verstrip').addEventListener('input', () => render(cs / 100));
 function dbl(x) {
   const dv = new DataView(new ArrayBuffer(8)); dv.setFloat64(0, x);
   return dv.getBigUint64(0);
@@ -221,7 +230,7 @@ function drawRuler() {
 }
 addEventListener('resize', drawRuler);
 drawRuler();
-const h = parseInt(location.hash.slice(1), 10);
+const h = parseFloat(location.hash.slice(1));
 render(Number.isFinite(h) ? h : Date.now() / 1000);
 </script>
 </body>
