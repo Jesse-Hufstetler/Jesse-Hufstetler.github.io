@@ -42,7 +42,7 @@ a,.lnk{color:var(--dim);cursor:pointer;text-decoration:underline;background:none
   <label>Horizon <select id="days"></select></label>
   <span><button class="lnk" id="keyb"></button> <span id="keyrow" hidden><input type="password" id="key" placeholder="OpenWeatherMap API key" autocomplete="off"> <button id="keysave">Save</button> <button id="keyclr" class="lnk">remove</button> <span class="dim">(stored only in this browser)</span></span></span>
   <label>Time squeeze <input id="k" type="range" min="0" max="100" value="72" style="width:130px"> <span id="kv"></span></label>
-  <label title="Bends every source's rain chance upward, so a forecast 20% reads as more. Rain rate is untouched.">Rain pessimism <input id="pess" type="range" min="0" max="100" value="30" style="width:110px"> <span id="pv" style="display:inline-block;min-width:34px"></span><canvas id="pc" width="64" height="64" style="display:inline-block;vertical-align:middle;margin-left:4px;width:64px;height:64px"></canvas></label>
+  <label title="Bends every source's precip chance upward, so a forecast 20% reads as more. Precip rate is untouched.">Precip pessimism <input id="pess" type="range" min="0" max="100" value="30" style="width:110px"> <span id="pv" style="display:inline-block;min-width:34px"></span><canvas id="pc" width="64" height="64" style="display:inline-block;vertical-align:middle;margin-left:4px;width:64px;height:64px"></canvas></label>
   <button id="tog"></button> <button id="keys"></button> <button id="mets"></button>
   <span id="chk" hidden></span>
   </div>
@@ -74,7 +74,7 @@ const store = { get: k => { try { const v = parseFloat(localStorage.getItem(k));
                 set: (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} } };
 const flag = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch { return d; } };
 const setFlag = (k, v) => store.set(k, v ? 1 : 0);
-const DEFAULT_HIDDEN = ['temp', 'rain'];   // 'Feels like' and 'Rain chance' say it better
+const DEFAULT_HIDDEN = ['temp', 'rain'];   // 'Feels like' and 'Precip chance' say it better
 const hidden = (() => { try { const a = JSON.parse(localStorage.getItem('wxHidden')); if (Array.isArray(a)) return a; } catch {} return DEFAULT_HIDDEN; })();
 const st = { days: D.horizonDays, k: store.get('wxSqueeze') ?? 72, pess: store.get('wxPessimism') ?? 30, on: new Set(D.metrics.map(m => m.key).filter(k => !hidden.includes(k))), showSrc: flag('wxSources', false), keys: flag('wxKeys', false) };
 const srcIdx = Object.fromEntries(D.sources.map((s, i) => [s.id, i]));
@@ -96,7 +96,7 @@ function applyPess() {
 }
 // Consensus average of picked points. Rain chance: average the forecasts' own values, then apply pessimism once (not per source).
 const avgOf = (m, ps) => m.key === 'pop' ? Math.round(remap(mean(ps.map(p => p[3])) / 100, pessN()) * 1000) / 10 : mean(ps.map(p => p[2]));
-const pessTip = () => $('pess').getClientRects().length ? 'Pessimism applied - see the Rain pessimism slider' : 'Pessimism applied - open Advanced for details';   // only send people to Advanced if the slider is hidden there
+const pessTip = () => $('pess').getClientRects().length ? 'Pessimism applied - see the Precip pessimism slider' : 'Pessimism applied - open Advanced for details';   // only send people to Advanced if the slider is hidden there
 function showTip(text, x, y) {   // instant, styled tooltip above the point (below if there's no room)
   const t = $('tip'); t.textContent = text; t.style.display = 'block';
   t.style.left = Math.max(4, Math.min(x + 8, window.innerWidth - t.offsetWidth - 8)) + 'px';
@@ -122,7 +122,7 @@ function drawPess() {
   g.fillStyle = T.dim; g.font = '8px system-ui'; g.fillText('in →', S - 20, S - 6); g.save(); g.translate(10, 22); g.rotate(-Math.PI / 2); g.fillText('out →', -10, 0); g.restore();
 }
 const pessWarn = applied => applied ? ` <span class="pw">⚠</span>` : '';
-const pessLabel = () => { $('pv').textContent = st.pess === 0 ? 'off' : `20→${Math.round(remap(.2, pessN()) * 100)}%`; $('pc').title = `Forecast rain chance (across) → shown rain chance (up). 20% reads as ${Math.round(remap(.2, pessN()) * 100)}%, 50% as ${Math.round(remap(.5, pessN()) * 100)}%.`; };
+const pessLabel = () => { $('pv').textContent = st.pess === 0 ? 'off' : `20→${Math.round(remap(.2, pessN()) * 100)}%`; $('pc').title = `Forecast precip chance (across) → shown precip chance (up). 20% reads as ${Math.round(remap(.2, pessN()) * 100)}%, 50% as ${Math.round(remap(.5, pessN()) * 100)}%.`; };
 
 // ---- gradient ----
 function baseColor(m, v) {
@@ -282,7 +282,7 @@ function drawKey(m, y0) {   // metric title in the gutter + gradient legend bar 
   for (const s of m.st) { const x = GUT + (s.v - lo) / (hi - lo) * (LW - 1); if (x - lx < 22) continue; lx = x; ctx.textAlign = 'center'; ctx.fillText(s.v, x, y0 + 23); }
   ctx.textAlign = 'left';
   if (m.freeze) {   // warn that the colors above aren't always what's drawn
-    const full = `❄ Hue shifts ${FZ.hue}° whenever the actual temperature is below freezing (${FZ.hi}→${FZ.lo}°F)` + (m.freeze === 'away' ? ', except the no-rain colors' : '');
+    const full = `❄ Hue shifts ${FZ.hue}° whenever the actual temperature is below freezing (${FZ.hi}→${FZ.lo}°F)` + (m.freeze === 'away' ? ', except the no-precip colors' : '');
     ctx.font = '10px system-ui'; const x = GUT + LW + 12, room = GUT + W + PADR - x;
     ctx.fillText(ctx.measureText(full).width <= room ? full : '❄ Hue shifts below freezing', x, y0 + 11);
   }

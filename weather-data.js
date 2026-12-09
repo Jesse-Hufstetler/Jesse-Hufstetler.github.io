@@ -17,11 +17,11 @@ const FREEZE = { hi: 33, lo: 31, hue: 75, away: [0.01, 0.08] };
 const METRICS = [
   { key:'temp',  label:'Temperature', unit:'°F',   dec:0, good:[65,75],   freeze:true, stops:TEMP_STOPS },
   { key:'feels', label:'Feels like',  unit:'°F',   dec:0, good:[65,75],   freeze:true, stops:TEMP_STOPS },
-  { key:'dew',   label:'Dew point',   unit:'°F',   dec:0, good:[40,60],   stops:[[0,'#ffffff'],[14,'#f8cdff'],[31,'#bcaeff'],[33,'#71bfff'],[36,'#00cfdf'],[40,'#6fd08a'],[60,'#6fd08a'],[63,'#b3c558'],[65,'#d2b641'],[72,'#d78832'],[76,'#8c3400'],[80,'#2f0000']] },
+  { key:'dew',   label:'Dew point',   unit:'°F',   dec:0, good:[40,60],   stops:[[0,'#ffffff'],[14,'#f8cdff'],[33,'#71bfff'],[36,'#00cfdf'],[40,'#6fd08a'],[60,'#6fd08a'],[63,'#b3c558'],[65,'#d2b641'],[72,'#d78832'],[76,'#8c3400'],[80,'#2f0000']] },
   { key:'wind',  label:'Wind',        unit:'mph',  dec:0, good:[0,10],    stops:[[0,'#6fd08a'],[10,'#6fd08a'],[15,'#f3d34a'],[25,'#f08a24'],[35,'#d61f1f'],[50,'#6b0a3a']] },
   { key:'gust',  label:'Gusts',       unit:'mph',  dec:0, good:[0,15],    stops:[[0,'#6fd08a'],[15,'#6fd08a'],[25,'#f3d34a'],[35,'#f08a24'],[45,'#d61f1f'],[60,'#6b0a3a']] },
-  { key:'pop',   label:'Rain chance', unit:'%',    dec:0, good:[0,15],    freeze:'away', stops:[[0,'#6fd08a'],[23,'#6dd08b'],[25,'#00cbb8'],[29,'#00b3d9'],[34,'#2b90d7'],[37,'#4170c9'],[64,'#363aaa'],[86,'#170092'],[100,'#0a0066']] },
-  { key:'rain',  label:'Rain rate',   unit:'in/hr',dec:2, good:[0,0.004], freeze:'away', stops:[[0,'#6fd08a'],[0.004,'#6fd08a'],[0.02,'#6fb1ff'],[0.1,'#2f6be0'],[0.3,'#6a2fd6'],[1,'#d61f1f']] },
+  { key:'pop',   label:'Precip chance', unit:'%',    dec:0, good:[0,15],    freeze:'away', stops:[[0,'#6fd08a'],[23,'#6dd08b'],[25,'#00cbb8'],[29,'#00b3d9'],[34,'#2b90d7'],[37,'#4170c9'],[64,'#363aaa'],[86,'#170092'],[100,'#0a0066']] },
+  { key:'rain',  label:'Precip rate',   unit:'in/hr',dec:2, good:[0,0.004], freeze:'away', stops:[[0,'#6fd08a'],[0.004,'#6fd08a'],[0.02,'#6fb1ff'],[0.1,'#2f6be0'],[0.3,'#6a2fd6'],[1,'#d61f1f']] },
   { key:'cloud', label:'Cloud cover', unit:'%',    dec:0, good:[0,100],   stops:[[0,'#6fd08a'],[50,'#a6b9ad'],[100,'#576360']] },
 ];
 const SOURCES = [
