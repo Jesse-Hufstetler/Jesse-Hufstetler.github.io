@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <title>Catchphrase</title>
+    <style>
+    :root {
+        color-scheme: light;
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f27;
+        --muted: #5d6675;
+        --border: #dfe3ea;
+        --accent: #3b6df0;
+        --on-accent: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+            color-scheme: dark;
+            --bg: #121212;
+            --surface: #1c1c1e;
+            --text: #e8e8ea;
+            --muted: #9a9a9f;
+            --border: #2e2e32;
+            --accent: #7aa2ff;
+            --on-accent: #0d1526;
+        }
+    }
+
+    :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #121212;
+        --surface: #1c1c1e;
+        --text: #e8e8ea;
+        --muted: #9a9a9f;
+        --border: #2e2e32;
+        --accent: #7aa2ff;
+        --on-accent: #0d1526;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-text-size-adjust: 100%;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    h1 { margin: 0; font-size: 1.2rem; }
+
+    a { color: var(--muted); text-decoration: none; }
+
+    button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #theme {
+        width: 44px;
+        height: 44px;
+        font-size: 1.3rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+
+    main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        overflow: hidden;
+    }
+
+    #word {
+        margin: 0;
+        text-align: center;
+        font-weight: 800;
+        line-height: 1.1;
+        font-size: 3rem;
+    }
+
+    #word.hint { color: var(--muted); font-weight: 600; font-size: 1.4rem; }
+
+    #next {
+        flex: none;
+        height: clamp(72px, 22vh, 160px);
+        font-size: 1.8rem;
+        font-weight: 700;
+        background: var(--accent);
+        color: var(--on-accent);
+        border: 0;
+        border-radius: 18px;
+    }
+
+    #next:active { transform: scale(.98); }
+    </style>
+</head>
+
+<body>
+    <header>
+        <a href="index.html">&larr; Home</a>
+        <h1>Catchphrase</h1>
+        <button id="theme" type="button" aria-label="Switch light or dark mode"></button>
+    </header>
+
+    <main>
+        <p id="word" class="hint" aria-live="polite">Tap the button for a word</p>
+    </main>
+
+    <button id="next" type="button">New word</button>
+
+    <script>
+    // One word or phrase per comma. Easy enough for kids; add more anywhere.
+    const LIST = `
+    dog, cat, fish, bird, horse, cow, pig, sheep, goat, chicken, duck, turkey, rabbit, mouse, hamster, frog, turtle, snake, lizard, alligator,
+    lion, tiger, bear, elephant, giraffe, zebra, monkey, gorilla, kangaroo, koala, panda, penguin, polar bear, wolf, fox, deer, moose, squirrel, raccoon, skunk,
+    bat, owl, eagle, parrot, flamingo, peacock, swan, shark, whale, dolphin, octopus, crab, lobster, jellyfish, starfish, seal, walrus, otter, beaver, porcupine,
+    hedgehog, camel, hippo, rhino, cheetah, leopard, sloth, llama, donkey, rooster, puppy, kitten, bee, butterfly, ant, spider, ladybug, caterpillar, worm, snail,
+    grasshopper, mosquito, fly, firefly, dinosaur, dragon, unicorn,
+
+    apple, banana, orange, grapes, strawberry, watermelon, pineapple, peach, pear, cherry, lemon, blueberry, mango, coconut, carrot, potato, tomato, corn, broccoli, pickle,
+    cucumber, onion, lettuce, pumpkin, peas, beans, bread, toast, butter, cheese, egg, bacon, sausage, ham, pancake, waffle, cereal, oatmeal, yogurt, milk,
+    juice, water, lemonade, hot chocolate, pizza, hamburger, hot dog, sandwich, taco, burrito, spaghetti, macaroni and cheese, soup, salad, rice, chicken nuggets, french fries, potato chips, popcorn, pretzel,
+    cracker, cookie, cake, cupcake, pie, donut, brownie, ice cream, popsicle, milkshake, candy, lollipop, chocolate, marshmallow, gum, peanut butter, jelly, honey, syrup, ketchup,
+    mustard, salt, birthday cake, cotton candy, muffin, meatball, steak, gummy bears,
+
+    house, door, window, roof, chimney, stairs, garage, kitchen, bedroom, bathroom, bed, pillow, blanket, chair, table, couch, lamp, clock, mirror, rug,
+    curtain, shelf, drawer, closet, television, remote control, telephone, computer, tablet, camera, radio, refrigerator, freezer, oven, microwave, toaster, blender, dishwasher, washing machine, vacuum,
+    broom, mop, bucket, sponge, soap, shampoo, towel, toothbrush, toothpaste, comb, hairbrush, bathtub, shower, toilet, toilet paper, sink, trash can, plate, bowl, cup,
+    fork, spoon, knife, napkin, straw, pot, frying pan, key, lock, doorbell, fan, light bulb, flashlight, candle, battery, scissors, tape, glue, stapler, envelope,
+    stamp, letter, box, basket, backpack, suitcase, purse, wallet, money, coin, umbrella, ladder, hammer, nail, screwdriver, saw, shovel, rake, hose, lawn mower,
+
+    shirt, pants, shorts, dress, skirt, sweater, jacket, coat, pajamas, socks, shoes, boots, sandals, slippers, hat, cap, helmet, gloves, mittens, scarf,
+    belt, tie, button, zipper, pocket, glasses, sunglasses, watch, ring, necklace, bracelet, earrings, crown, mask, swimsuit,
+
+    head, hair, face, eye, ear, nose, mouth, tooth, tongue, lips, chin, neck, shoulder, arm, elbow, hand, finger, thumb, fingernail, leg,
+    knee, foot, toe, belly button, back, heart, brain, bone, mustache, beard, freckles,
+
+    school, teacher, student, desk, book, pencil, crayon, marker, paper, eraser, ruler, notebook, library, homework, recess, lunch box, school bus, alphabet, number, map,
+    globe, calendar, paint, paintbrush, chalk, flag,
+
+    park, playground, zoo, farm, beach, store, grocery store, toy store, restaurant, church, hospital, post office, fire station, police station, airport, train station, gas station, bank, movie theater,
+    museum, aquarium, circus, castle, tent, barn, bridge, road, sidewalk, city, island, mountain, hill, river, lake, ocean, pond, waterfall, forest, jungle,
+    desert, cave, volcano, backyard, garden, swimming pool, bakery, pet shop,
+
+    sun, moon, star, sky, cloud, rain, snow, wind, rainbow, thunder, lightning, storm, tornado, fog, ice, icicle, snowman, snowflake, puddle, mud,
+    sand, rock, dirt, grass, tree, leaf, flower, rose, sunflower, bush, stick, seed, acorn, pine cone, cactus, mushroom, fire, smoke, shadow, sunset,
+    spring, summer, fall, winter, morning, night, planet, Earth, rocket, astronaut,
+
+    car, truck, bus, train, airplane, helicopter, boat, ship, submarine, bicycle, tricycle, motorcycle, scooter, skateboard, wagon, tractor, fire truck, police car, ambulance, taxi,
+    garbage truck, ice cream truck, race car, monster truck, hot air balloon, sled, canoe, wheel, tire, steering wheel, seat belt, traffic light, stop sign,
+
+    ball, doll, teddy bear, blocks, puzzle, kite, balloon, yo-yo, jump rope, bubbles, robot, toy car, board game, cards, dice, swing, slide, seesaw, sandbox, trampoline,
+    hula hoop, play dough, stuffed animal, building bricks, video game, water gun, frisbee, drum, guitar, piano, violin, trumpet, flute, whistle, bell, microphone, music,
+
+    baseball, basketball, football, soccer, golf, tennis, bowling, hockey, swimming, running, skating, skiing, surfing, fishing, camping, hiking, gymnastics, karate, dancing, singing,
+    hide and seek, tag, hopscotch, bat and ball, goal, race, trophy, medal,
+
+    sleeping, eating, drinking, jumping, hopping, skipping, walking, crawling, climbing, falling, flying, driving, riding a bike, swinging, sliding, throwing, catching, kicking, clapping, waving,
+    laughing, crying, smiling, frowning, yawning, sneezing, coughing, burping, snoring, whispering, yelling, reading, writing, drawing, painting, coloring, cutting, cooking, baking, washing hands,
+    brushing teeth, taking a bath, getting dressed, tying shoes, making the bed, feeding the dog, blowing bubbles, building a snowman, flying a kite, opening a present, blowing out candles, high five, hug, kiss,
+    tickle, wink, thumbs up, peekaboo, juggling, digging, sweeping, hiccups,
+
+    mom, dad, baby, brother, sister, grandma, grandpa, family, friend, doctor, nurse, dentist, firefighter, police officer, farmer, chef, pilot, mail carrier, pirate, cowboy,
+    princess, prince, king, queen, knight, wizard, witch, fairy, mermaid, giant, monster, ghost, superhero, ninja, clown, magician, singer, builder, scientist, lifeguard,
+
+    birthday, party, present, Christmas, Santa Claus, Christmas tree, reindeer, stocking, sleigh, elf, Halloween, jack-o-lantern, costume, trick or treat, Thanksgiving, Easter, Easter egg, Easter bunny, Valentine, fireworks,
+    vacation, picnic, sleepover, campfire, parade, wedding,
+
+    hot, cold, big, small, happy, sad, angry, scared, sleepy, hungry, thirsty, sticky, wet, noisy, quiet, fast, slow, soft, heavy, silly,
+
+    treasure, magic wand, spider web, bird nest, beehive, dog house, fish tank, fire hydrant, mailbox, fence, bench, fountain, telescope, magnifying glass, magnet, sticker, ribbon, anchor, feather, shell
+    `;
+
+    const WORDS = [...new Set(LIST.split(",").map(w => w.trim()).filter(Boolean))];
+
+    const $word = document.getElementById("word");
+    const $next = document.getElementById("next");
+    const $theme = document.getElementById("theme");
+    const $main = document.querySelector("main");
+
+    // localStorage can throw (private mode, blocked storage); the game works without it.
+    const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+    const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+
+    // Words already shown are remembered, so nothing repeats until all have been used.
+    const used = new Set(load("catchphrase-used"));
+    let current = "";
+
+    function nextWord() {
+        let pool = WORDS.filter(w => !used.has(w));
+        if (!pool.length) {
+            used.clear();
+            pool = WORDS.filter(w => w !== current);
+        }
+        current = pool[Math.floor(Math.random() * pool.length)];
+        used.add(current);
+        save("catchphrase-used", [...used]);
+        $word.className = "";
+        $word.textContent = current;
+        fit();
+    }
+
+    // Biggest text that fits the card without breaking a word in half.
+    function fit() {
+        if ($word.className === "hint") return;
+        const maxW = $main.clientWidth - 24;
+        const maxH = $main.clientHeight - 24;
+        let size = Math.min(160, maxH);
+        $word.style.fontSize = size + "px";
+        while (size > 20 && ($word.scrollWidth > maxW || $word.offsetHeight > maxH)) {
+            $word.style.fontSize = (size -= 4) + "px";
+        }
+    }
+
+    const isDark = () => document.documentElement.dataset.theme
+        ? document.documentElement.dataset.theme === "dark"
+        : matchMedia("(prefers-color-scheme: dark)").matches;
+
+    function showThemeIcon() { $theme.textContent = isDark() ? "☀️" : "🌙"; }
+
+    const savedTheme = load("catchphrase-theme");
+    if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+    showThemeIcon();
+
+    $theme.addEventListener("click", () => {
+        const theme = isDark() ? "light" : "dark";
+        document.documentElement.dataset.theme = theme;
+        save("catchphrase-theme", theme);
+        showThemeIcon();
+    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showThemeIcon);
+    $next.addEventListener("click", nextWord);
+    addEventListener("resize", fit);
+    </script>
+</body>
+
+</html>
