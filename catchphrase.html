@@ -20,7 +20,7 @@
     }
 
     @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) {
+        :root {
             color-scheme: dark;
             --bg: #121212;
             --surface: #1c1c1e;
@@ -30,17 +30,6 @@
             --accent: #7aa2ff;
             --on-accent: #0d1526;
         }
-    }
-
-    :root[data-theme="dark"] {
-        color-scheme: dark;
-        --bg: #121212;
-        --surface: #1c1c1e;
-        --text: #e8e8ea;
-        --muted: #9a9a9f;
-        --border: #2e2e32;
-        --accent: #7aa2ff;
-        --on-accent: #0d1526;
     }
 
     * { box-sizing: border-box; }
@@ -64,8 +53,7 @@
     header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        gap: 16px;
     }
 
     h1 { margin: 0; font-size: 1.2rem; }
@@ -78,15 +66,6 @@
         cursor: pointer;
         touch-action: manipulation;
         -webkit-tap-highlight-color: transparent;
-    }
-
-    #theme {
-        width: 44px;
-        height: 44px;
-        font-size: 1.3rem;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 10px;
     }
 
     main {
@@ -131,7 +110,6 @@
     <header>
         <a href="index.html">&larr; Home</a>
         <h1>Catchphrase</h1>
-        <button id="theme" type="button" aria-label="Switch light or dark mode"></button>
     </header>
 
     <main>
@@ -207,7 +185,6 @@
 
     const $word = document.getElementById("word");
     const $next = document.getElementById("next");
-    const $theme = document.getElementById("theme");
     const $main = document.querySelector("main");
 
     // localStorage can throw (private mode, blocked storage); the game works without it.
@@ -244,23 +221,6 @@
         }
     }
 
-    const isDark = () => document.documentElement.dataset.theme
-        ? document.documentElement.dataset.theme === "dark"
-        : matchMedia("(prefers-color-scheme: dark)").matches;
-
-    function showThemeIcon() { $theme.textContent = isDark() ? "☀️" : "🌙"; }
-
-    const savedTheme = load("catchphrase-theme");
-    if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-    showThemeIcon();
-
-    $theme.addEventListener("click", () => {
-        const theme = isDark() ? "light" : "dark";
-        document.documentElement.dataset.theme = theme;
-        save("catchphrase-theme", theme);
-        showThemeIcon();
-    });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showThemeIcon);
     $next.addEventListener("click", nextWord);
     addEventListener("resize", fit);
     </script>
