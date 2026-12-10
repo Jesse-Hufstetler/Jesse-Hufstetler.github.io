@@ -68,6 +68,22 @@
         -webkit-tap-highlight-color: transparent;
     }
 
+    #sadie {
+        margin-left: auto;
+        min-height: 44px;
+        padding: 0 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    #sadie[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+    }
+
     main {
         flex: 1;
         min-height: 0;
@@ -110,6 +126,7 @@
     <header>
         <a href="index.html">&larr; Home</a>
         <h1>Catchphrase</h1>
+        <button id="sadie" type="button" aria-pressed="false">Sadie mode</button>
     </header>
 
     <main>
@@ -181,11 +198,32 @@
     treasure, magic wand, spider web, bird nest, beehive, dog house, fish tank, fire hydrant, mailbox, fence, bench, fountain, telescope, magnifying glass, magnet, sticker, ribbon, anchor, feather, shell
     `;
 
-    const WORDS = [...new Set(LIST.split(",").map(w => w.trim()).filter(Boolean))];
+    // Sadie mode: every word, including each word in a phrase, has 3 or 4 letters.
+    const SADIE_LIST = `
+    dog, cat, pig, cow, hen, fox, bat, bee, ant, owl, bug, rat, yak, ape, elk, fish, bird, frog, duck, goat,
+    lamb, bear, lion, deer, wolf, seal, crab, worm, moth, swan, crow, dove, toad, pony, mule, puma, clam, slug, paw, tail,
+    wing, nest, web, egg, ham, pie, jam, bun, nut, pea, yam, fig, tea, cake, milk, corn, rice, soup, taco, meat,
+    pear, plum, lime, kiwi, bean, chip, tuna, roll, salt, soda, gum, ice, bed, rug, mat, cup, mug, pan, pot, lid,
+    box, bag, fan, key, mop, tub, can, jar, net, map, pen, toy, top, car, bus, van, jet, cab, jeep, boat,
+    ship, bike, sled, road, tire, door, wall, roof, sink, soap, lamp, sofa, desk, fork, bowl, dish, sock, shoe, boot, hat,
+    cap, bib, wig, coat, vest, belt, ring, mask, robe, head, hair, face, eye, ear, nose, lip, chin, arm, hand, leg,
+    knee, foot, toe, neck, back, sun, sky, fog, mud, snow, rain, wind, moon, star, tree, leaf, rose, rock, sand, hill,
+    lake, pond, sea, wave, fire, log, seed, farm, barn, park, zoo, pool, camp, tent, cave, city, home, shop, run, hop,
+    sit, nap, hug, dig, cry, mow, row, ski, swim, jump, walk, kick, clap, sing, read, draw, cook, bake, ride,
+    play, wink, yawn, kiss, mom, dad, baby, king, hero, ball, doll, kite, drum, bell, book, gift, game, dice, card, yo-yo,
+
+    hot dog, hot tub, big dog, big toe, red hat, red car, old man, ice cube, ice pop, jump rope, pig pen, dog bed, cat nap, cow bell, egg cup, tea pot, tea cup, pot pie, bean bag, gum ball,
+    rain coat, snow ball, snow man, sand box, fire pit, tree top, bird nest, fish tank, bus stop, car wash, toy box, top hat, ski mask, sun hat, bow tie, ear ring, lip balm, hair bow, high five, bear hug
+    `;
+
+    const split = list => [...new Set(list.split(",").map(w => w.trim()).filter(Boolean))];
+    const WORDS = split(LIST);
+    const SADIE_WORDS = split(SADIE_LIST);
 
     const $word = document.getElementById("word");
     const $next = document.getElementById("next");
     const $main = document.querySelector("main");
+    const $sadie = document.getElementById("sadie");
 
     // localStorage can throw (private mode, blocked storage); the game works without it.
     const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -196,10 +234,11 @@
     let current = "";
 
     function nextWord() {
-        let pool = WORDS.filter(w => !used.has(w));
+        const list = sadie ? SADIE_WORDS : WORDS;
+        let pool = list.filter(w => !used.has(w));
         if (!pool.length) {
-            used.clear();
-            pool = WORDS.filter(w => w !== current);
+            list.forEach(w => used.delete(w));
+            pool = list.filter(w => w !== current);
         }
         current = pool[Math.floor(Math.random() * pool.length)];
         used.add(current);
@@ -221,6 +260,17 @@
         }
     }
 
+    let sadie = load("catchphrase-sadie") === true;
+    const showMode = () => $sadie.setAttribute("aria-pressed", sadie);
+    showMode();
+
+    $sadie.addEventListener("click", () => {
+        sadie = !sadie;
+        save("catchphrase-sadie", sadie);
+        showMode();
+        // Get rid of a word from the other list right away.
+        if (current) nextWord();
+    });
     $next.addEventListener("click", nextWord);
     addEventListener("resize", fit);
     </script>
