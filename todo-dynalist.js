@@ -16,7 +16,7 @@
   const CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap');
   .dyn-card { border:1px solid var(--line,#ccc); border-radius:10px; background:var(--bg,#fff); padding:0 10px 10px;
-    font-family:Whitney, 'Fira Sans', 'Microsoft YaHei', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    font-family:Whitney, 'Fira Sans', 'Microsoft YaHei', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Color Emoji', sans-serif; }
   .dyn-card button { background:none; color:inherit; border:0; padding:0; font:inherit; cursor:pointer; border-radius:6px; }
   .dn-top { position:sticky; top:0; z-index:5; background:var(--bg,#fff); margin:0 -10px 4px; padding:2px 6px 2px 10px; border-radius:10px 10px 0 0; border-bottom:1px solid var(--line,#ddd); }
   .dn-head { position:relative; display:flex; align-items:center; gap:6px; font-size:.8rem; color:var(--muted,#777); min-height:40px; }
