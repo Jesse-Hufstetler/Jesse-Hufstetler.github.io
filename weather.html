@@ -48,9 +48,12 @@ a,.lnk{color:var(--dim);cursor:pointer;text-decoration:underline;background:none
   </div>
 </header>
 <script>
+// Drawn triangles, because some browsers (Tesla's) have no font for the characters.
+const tri = d => `<svg viewBox="0 0 12 12" aria-hidden="true" style="width:.75em;height:.75em;fill:currentColor;margin-right:.35em"><path d="${d}"/></svg>`;
+const TRI_RIGHT = tri('M3 1.5 10.5 6 3 10.5z'), TRI_DOWN = tri('M1.5 3h9L6 10.5z');
 (() => { const b = document.getElementById("advb"), a = document.getElementById("adv"); let open = false;
   try { open = localStorage.getItem("wxAdvanced") === "1"; } catch {}
-  const sync = () => { a.hidden = !open; b.textContent = open ? "▾ Advanced" : "▸ Advanced"; };
+  const sync = () => { a.hidden = !open; b.innerHTML = (open ? TRI_DOWN : TRI_RIGHT) + "Advanced"; };
   b.onclick = () => { open = !open; try { localStorage.setItem("wxAdvanced", open ? "1" : "0"); } catch {} sync(); window.dispatchEvent(new Event("resize")); };
   sync(); })();
 </script>
@@ -465,13 +468,13 @@ $('k').oninput = e => { st.k = +e.target.value; store.set('wxSqueeze', st.k); kL
 $('pess').value = st.pess;
 $('pess').oninput = e => { st.pess = +e.target.value; store.set('wxPessimism', st.pess); applyPess(); pessLabel(); drawPess(); draw(); };
 applyPess(); pessLabel(); drawPess();
-const togLabel = () => $('tog').textContent = st.showSrc ? '▾ Hide sources' : '▸ Show sources';
+const togLabel = () => $('tog').innerHTML = st.showSrc ? TRI_DOWN + 'Hide sources' : TRI_RIGHT + 'Show sources';
 $('tog').onclick = () => { st.showSrc = !st.showSrc; setFlag('wxSources', st.showSrc); togLabel(); keysLabel(); draw(); };
 togLabel();
-const keysLabel = () => { $('keys').textContent = st.keys ? '▾ Hide color keys' : '▸ Show color keys'; $('keys').hidden = st.showSrc; };
+const keysLabel = () => { $('keys').innerHTML = st.keys ? TRI_DOWN + 'Hide color keys' : TRI_RIGHT + 'Show color keys'; $('keys').hidden = st.showSrc; };
 $('keys').onclick = () => { st.keys = !st.keys; setFlag('wxKeys', st.keys); keysLabel(); draw(); };
 keysLabel();
-const metsLabel = () => $('mets').textContent = $('chk').hidden ? '▸ Show metrics' : '▾ Hide metrics';
+const metsLabel = () => $('mets').innerHTML = $('chk').hidden ? TRI_RIGHT + 'Show metrics' : TRI_DOWN + 'Hide metrics';
 $('chk').hidden = !flag('wxMetricsOpen', false);
 $('mets').onclick = () => { $('chk').hidden = !$('chk').hidden; setFlag('wxMetricsOpen', !$('chk').hidden); metsLabel(); draw(); };
 metsLabel();
