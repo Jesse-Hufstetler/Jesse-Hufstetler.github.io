@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist Groomer</title>
+<style>
+  :root { --bg:#121212; --fg:#eee; --mut:#999; --card:#1e1e1e; --acc:#1db954; --warn:#e8a33d; --bad:#e5534b; }
+  @media (prefers-color-scheme: light) { :root { --bg:#fafafa; --fg:#111; --mut:#666; --card:#fff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:12px 16px; border-bottom:1px solid #8884; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  h1 { font-size:18px; margin:0 8px 0 0; }
+  button, input, select { font:inherit; padding:7px 12px; border-radius:6px; border:1px solid #8886; background:var(--card); color:var(--fg); max-width:100%; }
+  button { cursor:pointer; }
+  button.primary { background:var(--acc); color:#000; border-color:var(--acc); font-weight:600; }
+  button:disabled, select:disabled { opacity:.4; cursor:default; }
+  a { color:var(--acc); }
+  #status { color:var(--mut); flex:1 1 100%; }
+  #setup { max-width:560px; margin:24px auto; padding:0 16px; line-height:1.5; }
+  #setup code { background:#8883; padding:2px 5px; border-radius:4px; word-break:break-all; }
+  #setup input { width:100%; margin:8px 0; }
+  main { max-width:760px; margin-inline:auto; padding:8px 16px 80px; }
+  .group { background:var(--card); border-radius:8px; padding:10px 12px; margin:10px 0; border:2px solid transparent; }
+  .group.approved { border-color:var(--bad); }
+  .why { font-size:13px; color:var(--mut); margin-bottom:6px; }
+  .why.warn { color:var(--warn); }
+  label.row { display:flex; gap:10px; align-items:center; padding:4px 0; cursor:pointer; }
+  label.row img { width:40px; height:40px; border-radius:3px; background:#8883; }
+  .t { flex:1; min-width:0; }
+  .t span { display:block; color:var(--mut); font-size:13px; }
+  .tag { font-size:12px; width:54px; text-align:right; color:var(--acc); }
+  label.row.out .tag { color:var(--bad); }
+  label.row.out .t b { text-decoration:line-through; }
+  .actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="setup" class="hidden">
+  <h1>Playlist Groomer</h1>
+  <p>Log in once; <a href="spotifyLikes.html">Liked Songs Reorder</a> uses the same login.</p>
+  <button class="primary" id="login">Log in with Spotify</button>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>Playlist Groomer</h1>
+    <a href="spotifyLikes.html">← Liked Songs</a>
+    <select id="playlist"></select>
+    <button id="remove" class="primary" disabled>Remove approved</button>
+    <select id="dir"><option value="asc">Oldest first</option><option value="desc">Newest first</option></select>
+    <button id="sort" disabled>Sort by release date</button>
+    <button id="backup" disabled>Download backup</button>
+    <button id="forget">Reset "not duplicates"</button>
+    <button id="logout">Log out</button>
+    <div id="status">Loading…</div>
+  </header>
+  <main id="groups"></main>
+</div>
+
+<script>
+const DEFAULT_CLIENT_ID = '379b8494457043988ef6915b16fb00ae';
+const SCOPES = 'playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
+// Spotify only knows this one redirect URI; spotifyLikes.html finishes the login and sends you back here.
+const REDIRECT = new URL('spotifyLikes.html', location.href).href.split(/[?#]/)[0];
+const $ = id => document.getElementById(id);
+// Login keys are shared with spotifyLikes.html; this page's own settings are prefixed "groom.".
+const ls = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} }
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const setStatus = t => $('status').textContent = t;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+let playlist = null;  // {id, name, snapshot}
+let tracks = [];      // one entry per playlist position
+let groups = [];      // possible duplicate groups
+let busy = false;
+
+/* ---------- PKCE auth ---------- */
+function b64url(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function login() {
+  const clientId = ls.get('clientId') || DEFAULT_CLIENT_ID;
+  ls.set('clientId', clientId);
+  ls.set('returnTo', 'playlistGroom.html');
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  ls.set('verifier', verifier);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: clientId, response_type: 'code',
+    redirect_uri: REDIRECT, scope: SCOPES, code_challenge_method: 'S256', code_challenge: challenge });
+}
+async function tokenRequest(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: ls.get('clientId'), ...params })
+  });
+  if (!r.ok) throw new Error('Token error ' + r.status);
+  const j = await r.json();
+  ls.set('token', j.access_token);
+  if (j.scope) ls.set('scope', j.scope);
+  ls.set('expires', Date.now() + (j.expires_in - 60) * 1000);
+  if (j.refresh_token) ls.set('refresh', j.refresh_token);
+}
+async function getToken() {
+  if (Date.now() < +ls.get('expires')) return ls.get('token');
+  const refresh = ls.get('refresh');
+  if (!refresh) throw new Error('Not logged in');
+  await tokenRequest({ grant_type: 'refresh_token', refresh_token: refresh });
+  return ls.get('token');
+}
+function logout() {
+  ['token','expires','refresh','verifier','scope','returnTo'].forEach(ls.del);
+  location.reload();
+}
+
+/* ---------- API ---------- */
+async function api(method, path, body) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const r = await fetch('https://api.spotify.com/v1' + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + await getToken(), 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (r.status === 429) {
+      const wait = (+r.headers.get('Retry-After') || 2) + 1;
+      setStatus(`Rate limited, waiting ${wait}s…`);
+      await sleep(wait * 1000);
+      continue;
+    }
+    if (!r.ok) throw new Error(`${method} ${path} → ${r.status} ${await r.text()}`);
+    const text = await r.text();
+    return text ? JSON.parse(text) : null;
+  }
+  throw new Error('Too many rate-limit retries');
+}
+async function pages(url, onPage) {
+  while (url) {
+    const j = await api('GET', url);
+    onPage(j);
+    url = j.next ? j.next.replace('https://api.spotify.com/v1', '') : null;
+  }
+}
+const itemsPath = () => `/playlists/${playlist.id}/items`;
+
+async function loadPlaylists() {
+  const me = await api('GET', '/me');
+  const all = [];
+  await pages('/me/playlists?limit=50', j => all.push(...j.items.filter(p => p && (p.owner.id === me.id || p.collaborative))));
+  const sel = $('playlist');
+  sel.innerHTML = '';
+  all.forEach(p => sel.add(new Option(p.name, p.id)));
+  const pick = all.find(p => p.id === ls.get('groom.playlist')) || all.find(p => /kitchen/i.test(p.name)) || all[0];
+  if (!pick) throw new Error('No playlists of your own found');
+  sel.value = pick.id;
+}
+
+function toTrack(entry) {
+  const t = entry.item || entry.track;  // `track` is the pre-2026 field name
+  const a = (t && t.album) || {};
+  return {
+    uri: t ? t.uri : null,
+    local: entry.is_local || !t,
+    name: t ? t.name : '(unavailable)',
+    artist: t && t.artists && t.artists[0] ? t.artists[0].name : '',
+    artists: t && t.artists ? t.artists.map(x => x.name).join(', ') : '',
+    isrc: (t && t.external_ids && t.external_ids.isrc) || '',
+    ms: t ? t.duration_ms : 0,
+    url: (t && t.external_urls && t.external_urls.spotify) || '',
+    album: a.name || '',
+    albumType: a.album_type || '',
+    various: !!(a.artists && a.artists.some(x => x.name === 'Various Artists')),
+    date: a.release_date || '',
+    img: a.images && a.images.length ? (a.images[2] || a.images[0]).url : '',
+    added: entry.added_at
+  };
+}
+
+async function loadTracks() {
+  const id = $('playlist').value;
+  ls.set('groom.playlist', id);
+  const meta = await api('GET', `/playlists/${id}?fields=id,name,snapshot_id`);
+  playlist = { id, name: meta.name, snapshot: meta.snapshot_id };
+  const out = [];
+  await pages(`/playlists/${id}/items?limit=100`, j => {
+    out.push(...j.items.map(toTrack));
+    setStatus(`Loaded ${out.length} of ${j.total}…`);
+  });
+  tracks = out;
+  tracks.forEach((t, i) => t.pos = i);
+}
+
+/* ---------- Duplicate detection ---------- */
+const plain = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, '');
+// Title with every "(…)", "[…]" and " - …" suffix removed: casts a wide net, the user decides.
+const baseTitle = s => plain(s.replace(/\s[-–]\s.*$/, '').replace(/[([].*?[)\]]/g, '')) || plain(s);
+// Words that usually mean a genuinely different recording.
+const VERSION = /\b(live|remix|mix|acoustic|demo|instrumental|karaoke|reprise|unplugged|orchestral|piano|stripped|sped up|slowed|part \d+|pt\.? \d+)\b/gi;
+const versionWords = s => (s.replace(/^[^([\-–]*/, '').match(VERSION) || []).map(w => w.toLowerCase()).sort().join(',');
+
+function rank(a, b) {  // best keeper first: not a compilation, then earliest release, then earliest in playlist
+  const comp = t => t.albumType === 'compilation' || t.various ? 1 : 0;
+  return comp(a) - comp(b) || (a.date || '9999').localeCompare(b.date || '9999') || a.pos - b.pos;
+}
+
+function ignored() { try { return JSON.parse(ls.get('groom.ignored') || '[]'); } catch { return []; } }
+const signature = list => [...new Set(list.map(t => t.uri))].sort().join('|');
+
+function findDuplicates() {
+  const parent = tracks.map((_, i) => i);
+  const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+  const seen = new Map();
+  tracks.forEach((t, i) => {
+    if (!t.uri) return;
+    const keys = ['u:' + t.uri, 'n:' + plain(t.artist) + '/' + baseTitle(t.name)];
+    if (t.isrc) keys.push('i:' + t.isrc.toUpperCase());
+    keys.forEach(k => { if (seen.has(k)) parent[find(i)] = find(seen.get(k)); else seen.set(k, i); });
+  });
+  const buckets = new Map();
+  tracks.forEach((t, i) => { if (t.uri) { const r = find(i); if (!buckets.has(r)) buckets.set(r, []); buckets.get(r).push(t); } });
+  const skip = new Set(ignored());
+
+  return [...buckets.values()].filter(l => l.length > 1 && !skip.has(signature(l))).map(list => {
+    list.sort(rank);
+    const doubts = [];
+    const same = f => new Set(list.map(f)).size === 1;
+    if (!same(t => versionWords(t.name))) doubts.push('titles name different versions');
+    if (Math.max(...list.map(t => t.ms)) - Math.min(...list.map(t => t.ms)) > 7000) doubts.push('lengths differ');
+    const identical = same(t => t.uri) || (list[0].isrc && same(t => t.isrc));
+    return {
+      list,
+      doubtful: !identical && doubts.length > 0,
+      why: same(t => t.uri) ? 'The exact same track added more than once'
+        : identical ? 'Same recording on different releases'
+        : doubts.length ? 'Maybe different songs: ' + doubts.join(' and ') : 'Same title and artist',
+      remove: new Set(),
+      approved: false
+    };
+  }).map(g => {
+    // Pre-tick the suggestion only when it looks safe; nothing is removed until the group is approved.
+    if (!g.doubtful) g.list.slice(1).forEach(t => { if (!t.local) g.remove.add(t.pos); });
+    return g;
+  }).sort((a, b) => a.doubtful - b.doubtful || a.list[0].artist.localeCompare(b.list[0].artist));
+}
+
+/* ---------- UI ---------- */
+const approvedTracks = () => groups.filter(g => g.approved).flatMap(g => g.list.filter(t => g.remove.has(t.pos)));
+const length = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function groupCard(g) {
+  const card = el('div', 'group' + (g.approved ? ' approved' : ''));
+  card.append(el('div', 'why' + (g.doubtful ? ' warn' : ''), g.why));
+  g.list.forEach(t => {
+    const out = g.remove.has(t.pos);
+    const row = el('label', 'row' + (out ? ' out' : ''));
+    const box = el('input');
+    box.type = 'checkbox'; box.checked = out; box.disabled = busy || t.local;
+    box.title = t.local ? "Local files can't be removed from here" : 'Tick to remove';
+    box.onchange = () => { box.checked ? g.remove.add(t.pos) : g.remove.delete(t.pos); g.approved = false; redraw(card, g); };
+    const img = el('img'); img.loading = 'lazy'; img.alt = ''; if (t.img) img.src = t.img;
+    const info = el('div', 't');
+    const kind = t.various ? 'various-artists compilation' : t.albumType;
+    info.append(el('b', '', t.name),
+      el('span', '', `${t.artists} · ${length(t.ms)} · #${t.pos + 1}`),
+      el('span', '', `${t.album} (${[kind, t.date].filter(Boolean).join(', ')})`));
+    if (t.url) { const a = el('a', '', 'listen'); a.href = t.url; a.target = '_blank'; a.rel = 'noopener'; info.append(a); }
+    row.append(box, img, info, el('span', 'tag', out ? 'Remove' : 'Keep'));
+    card.append(row);
+  });
+  const actions = el('div', 'actions');
+  const ok = el('button', '', g.approved ? 'Approved ✓ (undo)' : 'Approve removal');
+  ok.disabled = busy || !g.remove.size;
+  ok.onclick = () => { g.approved = !g.approved; redraw(card, g); };
+  const no = el('button', '', 'Not duplicates');
+  no.disabled = busy;
+  no.onclick = () => {
+    ls.set('groom.ignored', JSON.stringify([...ignored(), signature(g.list)]));
+    groups.splice(groups.indexOf(g), 1);
+    card.remove(); updateHeader();
+  };
+  actions.append(ok, no);
+  card.append(actions);
+  return card;
+}
+function redraw(card, g) { card.replaceWith(groupCard(g)); updateHeader(); }
+
+function updateHeader() {
+  const n = approvedTracks().length;
+  $('remove').textContent = n ? `Remove ${plural(n, 'approved track')}` : 'Remove approved';
+  $('remove').disabled = busy || !n;
+  ['sort','backup'].forEach(id => $(id).disabled = busy || !tracks.length);
+  ['playlist','dir','forget','logout'].forEach(id => $(id).disabled = busy);
+  if (!busy) setStatus(`${plural(tracks.length, 'track')} · ${groups.length ? plural(groups.length, 'possible duplicate group') + ' to review' : 'no duplicates to review'}`);
+}
+function render() {
+  $('groups').replaceChildren(...groups.map(groupCard));
+  updateHeader();
+}
+
+// Guess which way the playlist is already sorted, so the default matches it.
+function detectDirection() {
+  let up = 0, down = 0;
+  for (let i = 1; i < tracks.length; i++) {
+    const c = tracks[i].date.localeCompare(tracks[i - 1].date);
+    if (c > 0) up++; else if (c < 0) down++;
+  }
+  $('dir').value = down > up ? 'desc' : 'asc';
+}
+
+async function run(job) {
+  busy = true; render();
+  let message = '';
+  try { message = await job() || ''; }
+  catch (e) { console.error(e); message = 'Stopped: ' + e.message; alert(message); }
+  busy = false; render();
+  if (message) setStatus(message);
+}
+async function reload() {
+  await loadTracks();
+  groups = findDuplicates();
+}
+
+/* ---------- Remove ---------- */
+// The API removes by URI, which takes out every copy of that URI. So when one copy should stay,
+// remove them all and then insert one back where the kept copy belongs (its "date added" resets).
+function planRemoval(doomed) {
+  const gone = new Set(doomed.map(t => t.pos));
+  const uris = [...new Set(doomed.map(t => t.uri))];
+  const hit = new Set(uris);
+  const readd = [];
+  let index = 0;  // position in the playlist after removal and earlier re-inserts
+  const restored = new Set();
+  tracks.forEach(t => {
+    if (!hit.has(t.uri)) { index++; return; }
+    if (!gone.has(t.pos) && !restored.has(t.uri)) { readd.push({ uri: t.uri, position: index++ }); restored.add(t.uri); }
+  });
+  return { uris, readd };
+}
+
+async function removeApproved() {
+  const doomed = approvedTracks();
+  if (!doomed.length) return;
+  const { uris, readd } = planRemoval(doomed);
+  const names = doomed.slice(0, 20).map(t => `• ${t.artist} - ${t.name} [${t.album}]`).join('\n') + (doomed.length > 20 ? `\n…and ${doomed.length - 20} more` : '');
+  if (!confirm(`Remove ${plural(doomed.length, 'track')} from "${playlist.name}"?\n\n${names}\n\nA backup downloads first.`)) return;
+  await run(async () => {
+    const meta = await api('GET', `/playlists/${playlist.id}?fields=snapshot_id`);
+    if (meta.snapshot_id !== playlist.snapshot) { await reload(); return 'The playlist changed since it was loaded. Reloaded it; please review again.'; }
+    downloadBackup();
+    const expected = tracks.length - doomed.length;
+    try {
+      let snapshot = playlist.snapshot;
+      for (let i = 0; i < uris.length; i += 100) {
+        setStatus(`Removing… ${i} of ${uris.length}`);
+        const j = await api('DELETE', itemsPath(), { items: uris.slice(i, i + 100).map(uri => ({ uri })), snapshot_id: snapshot });
+        snapshot = j.snapshot_id;
+      }
+      for (let i = 0; i < readd.length; i++) {
+        setStatus(`Putting back the copies you kept… ${i + 1} of ${readd.length}`);
+        await api('POST', itemsPath(), { uris: [readd[i].uri], position: readd[i].position });
+      }
+    } catch (e) {
+      throw new Error(e.message + '\n\nCheck the downloaded backup against the playlist.' +
+        (readd.length ? '\nTracks that were to be put back:\n' + readd.map(r => r.uri).join('\n') : ''));
+    }
+    await reload();
+    return tracks.length === expected ? `Removed ${plural(doomed.length, 'track')}.`
+      : `Expected ${expected} tracks afterwards but Spotify reports ${tracks.length}. Check the playlist against the backup.`;
+  });
+}
+
+/* ---------- Sort ---------- */
+// Indexes of a longest increasing subsequence: these items can stay where they are.
+function longestIncreasing(seq) {
+  const tails = [], prev = new Array(seq.length);
+  seq.forEach((v, i) => {
+    let lo = 0, hi = tails.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (seq[tails[m]] < v) lo = m + 1; else hi = m; }
+    prev[i] = lo ? tails[lo - 1] : -1;
+    tails[lo] = i;
+  });
+  const keep = new Set();
+  for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) keep.add(i);
+  return keep;
+}
+
+// Reorder moves (rather than rewriting the playlist) keep each song's "date added".
+function planMoves(list, dir) {
+  const sign = dir === 'desc' ? -1 : 1;
+  const target = list.map((t, i) => i).sort((a, b) =>
+    (!list[a].date - !list[b].date) || sign * list[a].date.localeCompare(list[b].date) || a - b);
+  const stay = longestIncreasing(target);
+  const cur = list.map((_, i) => i);
+  const moves = [];
+  for (let k = 0; k < target.length; k++) {
+    if (stay.has(k)) continue;
+    const from = cur.indexOf(target[k]);
+    const before = k ? cur.indexOf(target[k - 1]) + 1 : 0;
+    let size = 1;  // move neighbouring tracks that belong together in one call
+    while (size < 100 && k + size < target.length && !stay.has(k + size) && cur[from + size] === target[k + size]) size++;
+    if (before !== from) {
+      moves.push({ range_start: from, insert_before: before, range_length: size });
+      const block = cur.splice(from, size);
+      cur.splice(before > from ? before - size : before, 0, ...block);
+    }
+    k += size - 1;
+  }
+  return { moves, order: cur };
+}
+
+async function sortPlaylist() {
+  const { moves } = planMoves(tracks, $('dir').value);
+  if (!moves.length) { setStatus('Already sorted.'); return; }
+  const label = $('dir').selectedOptions[0].text.toLowerCase();
+  if (!confirm(`Sort "${playlist.name}" by release date, ${label}? This takes ${plural(moves.length, 'move')}. A backup downloads first; keep this tab open.`)) return;
+  await run(async () => {
+    const meta = await api('GET', `/playlists/${playlist.id}?fields=snapshot_id`);
+    if (meta.snapshot_id !== playlist.snapshot) { await reload(); return 'The playlist changed since it was loaded. Reloaded it; press Sort again.'; }
+    downloadBackup();
+    let snapshot = playlist.snapshot;
+    for (let i = 0; i < moves.length; i++) {
+      setStatus(`Sorting… move ${i + 1} of ${moves.length}. Don't close this tab.`);
+      snapshot = (await api('PUT', itemsPath(), { ...moves[i], snapshot_id: snapshot })).snapshot_id;
+    }
+    await reload();
+    return `Sorted with ${plural(moves.length, 'move')}.`;
+  });
+}
+
+function downloadBackup() {
+  const blob = new Blob([JSON.stringify({ playlist: playlist.name, id: playlist.id, tracks }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'playlist-backup-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json';
+  a.click();
+}
+
+/* ---------- Init ---------- */
+$('login').onclick = login;
+$('logout').onclick = logout;
+$('backup').onclick = downloadBackup;
+$('remove').onclick = removeApproved;
+$('sort').onclick = sortPlaylist;
+$('playlist').onchange = () => run(async () => { tracks = []; groups = []; render(); await reload(); detectDirection(); });
+$('forget').onclick = () => {
+  if (!confirm('Show every group you previously marked "Not duplicates" again?')) return;
+  ls.del('groom.ignored'); groups = findDuplicates(); render();
+};
+window.addEventListener('beforeunload', e => { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+
+async function init() {
+  try {
+    // A login from before this page existed lacks the playlist permissions, so ask again.
+    if (!ls.get('refresh') || !(ls.get('scope') || '').includes('playlist-modify-private')) { $('setup').classList.remove('hidden'); return; }
+    $('setup').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    await loadPlaylists();
+    await reload();
+    detectDirection();
+    render();
+  } catch (e) {
+    console.error(e);
+    $('app').classList.add('hidden');
+    $('setup').classList.remove('hidden');
+    alert('Problem: ' + e.message);
+  }
+}
+init();
+</script>
+</body>
+</html>

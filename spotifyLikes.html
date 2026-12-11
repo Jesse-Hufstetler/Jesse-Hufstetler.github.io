@@ -15,6 +15,7 @@
   button { cursor:pointer; }
   button.primary { background:var(--acc); color:#000; border-color:var(--acc); font-weight:600; }
   button:disabled { opacity:.4; cursor:default; }
+  a { color:var(--acc); }
   #status { color:var(--mut); flex:1 1 200px; }
   #setup { max-width:560px; margin:24px auto; padding:0 16px; line-height:1.5; }
   #setup code { background:#8883; padding:2px 5px; border-radius:4px; word-break:break-all; }
@@ -49,6 +50,7 @@
 <div id="app" class="hidden">
   <header>
     <h1>Liked Songs</h1>
+    <a href="playlistGroom.html">Playlist Groomer →</a>
     <button id="save" class="primary" disabled>Save order</button>
     <button id="reset" disabled>Reset</button>
     <button id="backup">Download backup</button>
@@ -61,7 +63,8 @@
 <script>
 // Public Client ID (safe to expose with PKCE). Visitors can replace it with their own in the setup box.
 const DEFAULT_CLIENT_ID = '379b8494457043988ef6915b16fb00ae';
-const SCOPES ='user-library-read user-library-modify';
+// Shared with playlistGroom.html, which also logs in through this page.
+const SCOPES = 'user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
 const REDIRECT = location.origin + location.pathname;
 const $ = id => document.getElementById(id);
 const ls = {
@@ -84,6 +87,7 @@ async function login() {
   const clientId = $('clientId').value.trim();
   if (!clientId) return;
   ls.set('clientId', clientId);
+  ls.del('returnTo');
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   ls.set('verifier', verifier);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -99,6 +103,7 @@ async function tokenRequest(params) {
   if (!r.ok) throw new Error('Token error ' + r.status);
   const j = await r.json();
   ls.set('token', j.access_token);
+  if (j.scope) ls.set('scope', j.scope);
   ls.set('expires', Date.now() + (j.expires_in - 60) * 1000);
   if (j.refresh_token) ls.set('refresh', j.refresh_token);
 }
@@ -110,7 +115,7 @@ async function getToken() {
   return ls.get('token');
 }
 function logout() {
-  ['token','expires','refresh','verifier'].forEach(ls.del);
+  ['token','expires','refresh','verifier','scope','returnTo'].forEach(ls.del);
   location.href = REDIRECT;
 }
 
@@ -279,6 +284,7 @@ window.addEventListener('beforeunload', e => { if (busy) { e.preventDefault(); e
       await tokenRequest({ grant_type: 'authorization_code', code: params.get('code'),
         redirect_uri: REDIRECT, code_verifier: ls.get('verifier') });
       history.replaceState(null, '', REDIRECT);
+      if (ls.get('returnTo')) { ls.del('returnTo'); location.replace('playlistGroom.html'); return; }
     }
     if (!ls.get('refresh') && !ls.get('token')) { $('setup').classList.remove('hidden'); return; }
     $('app').classList.remove('hidden');
