@@ -169,12 +169,12 @@
 
         function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
 
-        // Sadie: single-digit addition (0-9 + 0-9). Josh: multiplication, both numbers 0-12.
+        // Sadie: single-digit addition (0-9 + 0-9). Josh: multiplication, both numbers 2-12 (no 0s or 1s).
         function make(kid) {
             var a, b, key;
             do {
                 if (kid === 'sadie') { a = rnd(0, 9); b = rnd(0, 9); }
-                else { a = rnd(0, 12); b = rnd(0, 12); }
+                else { a = rnd(2, 12); b = rnd(2, 12); }
                 key = kid + a + ',' + b;
             } while (key === last);
             last = key;
