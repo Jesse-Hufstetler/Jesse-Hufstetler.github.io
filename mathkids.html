@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <title>Math Problems</title>
+    <style>
+    :root {
+        color-scheme: light;
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f27;
+        --muted: #5d6675;
+        --border: #dfe3ea;
+        --accent: #3b6df0;
+        --on-accent: #ffffff;
+        --good: #2b8a3e;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            color-scheme: dark;
+            --bg: #121212;
+            --surface: #1c1c1e;
+            --text: #e8e8ea;
+            --muted: #9a9a9f;
+            --border: #2e2e32;
+            --accent: #7aa2ff;
+            --on-accent: #0d1526;
+            --good: #69db7c;
+        }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-text-size-adjust: 100%;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    header { display: flex; align-items: center; gap: 16px; }
+    h1 { margin: 0; font-size: 1.2rem; }
+    a { color: var(--muted); text-decoration: none; }
+
+    button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .seg { margin-left: auto; display: flex; gap: 8px; }
+
+    .seg button {
+        min-height: 44px;
+        padding: 0 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    .seg button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+    }
+
+    main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        overflow: hidden;
+    }
+
+    #who { color: var(--muted); font-weight: 600; font-size: 1.4rem; min-height: 1.6em; }
+
+    #problem {
+        margin: 0;
+        font-weight: 800;
+        line-height: 1.1;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(3rem, 16vw, 8rem);
+    }
+
+    #answer {
+        margin: 0;
+        font-weight: 800;
+        font-size: clamp(3rem, 16vw, 8rem);
+        line-height: 1.1;
+        color: var(--good);
+        min-height: 1.1em;
+        font-variant-numeric: tabular-nums;
+    }
+
+    #next {
+        flex: none;
+        height: clamp(72px, 22vh, 160px);
+        font-size: 1.8rem;
+        font-weight: 700;
+        background: var(--accent);
+        color: var(--on-accent);
+        border: 0;
+        border-radius: 18px;
+    }
+    </style>
+</head>
+
+<body>
+    <header>
+        <a href="index.html">&larr; Home</a>
+        <h1>Math Problems</h1>
+        <div class="seg" role="group" aria-label="Who is playing">
+            <button id="mSadie" type="button" aria-pressed="false">Sadie</button>
+            <button id="mJosh" type="button" aria-pressed="false">Josh</button>
+            <button id="mBoth" type="button" aria-pressed="false">Both</button>
+        </div>
+    </header>
+    <main>
+        <div id="who"></div>
+        <p id="problem">?</p>
+        <p id="answer"></p>
+    </main>
+    <button id="next" type="button">Show answer</button>
+
+    <script>
+    (function () {
+        'use strict';
+
+        var whoEl = document.getElementById('who');
+        var problemEl = document.getElementById('problem');
+        var answerEl = document.getElementById('answer');
+        var next = document.getElementById('next');
+        var modes = {
+            sadie: document.getElementById('mSadie'),
+            josh: document.getElementById('mJosh'),
+            both: document.getElementById('mBoth')
+        };
+
+        var mode = localStorage.getItem('mathkids.mode');
+        if (!modes[mode]) mode = 'both';
+        var current = null;
+        var revealed = false;
+        var last = '';
+
+        function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+
+        // Sadie: single-digit addition (0-9 + 0-9). Josh: multiplication, both numbers 0-12.
+        function make(kid) {
+            var a, b, key;
+            do {
+                if (kid === 'sadie') { a = rnd(0, 9); b = rnd(0, 9); }
+                else { a = rnd(0, 12); b = rnd(0, 12); }
+                key = kid + a + ',' + b;
+            } while (key === last);
+            last = key;
+            return kid === 'sadie'
+                ? { kid: kid, text: a + ' + ' + b, answer: a + b }
+                : { kid: kid, text: a + ' \u00d7 ' + b, answer: a * b };
+        }
+
+        function pick() {
+            if (mode === 'both') return make(Math.random() < 0.5 ? 'sadie' : 'josh');
+            return make(mode);
+        }
+
+        function show() {
+            current = pick();
+            revealed = false;
+            whoEl.textContent = mode === 'both' ? (current.kid === 'sadie' ? "Sadie's turn" : "Josh's turn") : '';
+            problemEl.textContent = current.text;
+            answerEl.textContent = '';
+            next.textContent = 'Show answer';
+        }
+
+        function reveal() {
+            revealed = true;
+            answerEl.textContent = '= ' + current.answer;
+            next.textContent = 'Next problem';
+        }
+
+        function setMode(m) {
+            mode = m;
+            localStorage.setItem('mathkids.mode', m);
+            for (var k in modes) modes[k].setAttribute('aria-pressed', k === m);
+            show();
+        }
+
+        next.addEventListener('click', function () {
+            if (revealed) show(); else reveal();
+        });
+
+        modes.sadie.addEventListener('click', function () { setMode('sadie'); });
+        modes.josh.addEventListener('click', function () { setMode('josh'); });
+        modes.both.addEventListener('click', function () { setMode('both'); });
+
+        setMode(mode);
+    })();
+    </script>
+</body>
+
+</html>

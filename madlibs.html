@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <title>Mad Libs</title>
+    <style>
+    :root {
+        color-scheme: light;
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f27;
+        --muted: #5d6675;
+        --border: #dfe3ea;
+        --accent: #3b6df0;
+        --on-accent: #ffffff;
+        --hi: #fff3bf;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            color-scheme: dark;
+            --bg: #121212;
+            --surface: #1c1c1e;
+            --text: #e8e8ea;
+            --muted: #9a9a9f;
+            --border: #2e2e32;
+            --accent: #7aa2ff;
+            --on-accent: #0d1526;
+            --hi: #4a4217;
+        }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    [hidden] { display: none !important; }
+
+    header { display: flex; align-items: center; gap: 16px; }
+    h1 { margin: 0; font-size: 1.2rem; }
+    a { color: var(--muted); text-decoration: none; }
+
+    button, input {
+        font: inherit;
+        color: inherit;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    button { cursor: pointer; }
+
+    .panel {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .big {
+        flex: none;
+        height: clamp(64px, 16vh, 120px);
+        font-size: 1.6rem;
+        font-weight: 700;
+        background: var(--accent);
+        color: var(--on-accent);
+        border: 0;
+        border-radius: 18px;
+    }
+
+    .big.alt { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .big:disabled { opacity: .4; cursor: default; }
+
+    .row { display: flex; gap: 12px; }
+    .row .big { flex: 1; }
+
+    #search {
+        flex: none;
+        min-height: 48px;
+        padding: 0 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font-size: 1.1rem;
+    }
+
+    #list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 8px;
+        align-content: start;
+    }
+
+    #list button {
+        min-height: 56px;
+        padding: 8px 12px;
+        text-align: left;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font-weight: 600;
+    }
+
+    #list button.done::after { content: " \2713"; color: var(--accent); }
+
+    .card {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        text-align: center;
+    }
+
+    #prog { color: var(--muted); font-weight: 600; font-size: 1.2rem; }
+    #ask { margin: 0; font-weight: 800; font-size: clamp(2rem, 9vw, 3.5rem); line-height: 1.1; }
+
+    #word {
+        width: 100%;
+        max-width: 520px;
+        min-height: 64px;
+        padding: 0 16px;
+        text-align: center;
+        font-size: 1.8rem;
+        background: var(--bg);
+        border: 2px solid var(--border);
+        border-radius: 14px;
+    }
+
+    #word:focus { outline: none; border-color: var(--accent); }
+
+    #storyTitle { margin: 0; font-size: 1.6rem; }
+
+    #story { margin: 0; text-align: left; font-size: 1.35rem; line-height: 1.6; max-width: 40em; }
+    #story b { background: var(--hi); border-radius: 6px; padding: 0 4px; }
+
+    #resultCard { justify-content: flex-start; }
+    </style>
+</head>
+
+<body>
+    <header>
+        <a href="index.html">&larr; Home</a>
+        <h1>Mad Libs</h1>
+    </header>
+
+    <section id="pick" class="panel">
+        <button id="random" class="big" type="button">Random story</button>
+        <input id="search" type="search" placeholder="Search 100 stories" autocomplete="off">
+        <div id="list"></div>
+    </section>
+
+    <section id="fill" class="panel" hidden>
+        <div class="card">
+            <div id="prog"></div>
+            <p id="ask"></p>
+            <input id="word" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+        </div>
+        <div class="row">
+            <button id="back" class="big alt" type="button">Back</button>
+            <button id="next" class="big" type="button">Next</button>
+        </div>
+    </section>
+
+    <section id="result" class="panel" hidden>
+        <div id="resultCard" class="card">
+            <h2 id="storyTitle"></h2>
+            <p id="story"></p>
+        </div>
+        <div class="row">
+            <button id="speak" class="big alt" type="button">Read aloud</button>
+            <button id="again" class="big alt" type="button">Same story</button>
+        </div>
+        <div class="row">
+            <button id="menu" class="big alt" type="button">All stories</button>
+            <button id="another" class="big" type="button">Another one</button>
+        </div>
+    </section>
+
+    <script src="madlibs-data.js"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        var $ = function (id) { return document.getElementById(id); };
+        var screens = { pick: $('pick'), fill: $('fill'), result: $('result') };
+
+        var stories = window.MADLIBS.map(function (m, i) {
+            var blanks = [], re = /\{([^}]+)\}/g, x;
+            while ((x = re.exec(m[1]))) blanks.push(x[1]);
+            return { i: i, title: m[0], text: m[1], blanks: blanks };
+        });
+
+        var done = {};
+        try { done = JSON.parse(localStorage.getItem('madlibs.done') || '{}'); } catch (e) { done = {}; }
+
+        var story = null;
+        var answers = [];
+        var step = 0;
+        var lastIndex = -1;
+
+        function show(name) {
+            for (var k in screens) screens[k].hidden = k !== name;
+            window.speechSynthesis && window.speechSynthesis.cancel();
+            $('speak').textContent = 'Read aloud';
+        }
+
+        function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+        function renderList() {
+            var q = $('search').value.trim().toLowerCase();
+            var list = $('list');
+            list.textContent = '';
+            stories.forEach(function (s) {
+                if (q && s.title.toLowerCase().indexOf(q) < 0) return;
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = s.title;
+                if (done[s.i]) b.className = 'done';
+                b.addEventListener('click', function () { begin(s); });
+                list.appendChild(b);
+            });
+        }
+
+        function begin(s) {
+            story = s;
+            lastIndex = s.i;
+            answers = [];
+            step = 0;
+            show('fill');
+            renderStep();
+        }
+
+        function renderStep() {
+            $('prog').textContent = story.title + ' \u2022 ' + (step + 1) + ' of ' + story.blanks.length;
+            $('ask').textContent = cap(story.blanks[step]);
+            $('word').value = answers[step] || '';
+            $('back').textContent = step === 0 ? 'Quit' : 'Back';
+            $('next').textContent = step === story.blanks.length - 1 ? 'Finish' : 'Next';
+            $('word').focus();
+        }
+
+        function save() {
+            var v = $('word').value.trim();
+            if (!v) { $('word').focus(); return false; }
+            answers[step] = v;
+            return true;
+        }
+
+        function goNext() {
+            if (!save()) return;
+            if (step < story.blanks.length - 1) { step++; renderStep(); }
+            else finish();
+        }
+
+        function goBack() {
+            if (step === 0) { show('pick'); return; }
+            if ($('word').value.trim()) answers[step] = $('word').value.trim();
+            step--;
+            renderStep();
+        }
+
+        function article(word, cased) {
+            var w = word.toLowerCase();
+            var an = /^[aeiou]/.test(w) || /^(8|11|18)/.test(w);
+            var a = an ? 'an' : 'a';
+            return cased ? cap(a) : a;
+        }
+
+        // Pieces of the finished story: {t: text, w: true} marks a word the player typed.
+        // A plain "a" or "an" right before a blank is corrected to match the word typed.
+        function pieces() {
+            var out = [], re = /(\b[Aa]n? )?\{([^}]+)\}/g, last = 0, n = 0, m;
+            while ((m = re.exec(story.text))) {
+                out.push({ t: story.text.slice(last, m.index) });
+                var word = answers[n++];
+                if (m[1]) out.push({ t: article(word, m[1].charAt(0) === 'A') + ' ' });
+                out.push({ t: word, w: true });
+                last = re.lastIndex;
+            }
+            out.push({ t: story.text.slice(last) });
+            return out;
+        }
+
+        function finish() {
+            done[story.i] = 1;
+            try { localStorage.setItem('madlibs.done', JSON.stringify(done)); } catch (e) {}
+            $('storyTitle').textContent = story.title;
+            var p = $('story');
+            p.textContent = '';
+            pieces().forEach(function (x) {
+                if (x.w) {
+                    var b = document.createElement('b');
+                    b.textContent = x.t;
+                    p.appendChild(b);
+                } else {
+                    p.appendChild(document.createTextNode(x.t));
+                }
+            });
+            show('result');
+            $('resultCard').scrollTop = 0;
+        }
+
+        function randomStory() {
+            var pool = stories.filter(function (s) { return !done[s.i] && s.i !== lastIndex; });
+            if (!pool.length) pool = stories.filter(function (s) { return s.i !== lastIndex; });
+            return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        $('random').addEventListener('click', function () { begin(randomStory()); });
+        $('another').addEventListener('click', function () { begin(randomStory()); });
+        $('again').addEventListener('click', function () { begin(story); });
+        $('menu').addEventListener('click', function () { renderList(); show('pick'); });
+        $('next').addEventListener('click', goNext);
+        $('back').addEventListener('click', goBack);
+        $('search').addEventListener('input', renderList);
+        $('word').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); goNext(); }
+        });
+
+        $('speak').addEventListener('click', function () {
+            var s = window.speechSynthesis;
+            if (!s) { return; }
+            if (s.speaking) { s.cancel(); $('speak').textContent = 'Read aloud'; return; }
+            var text = story.title + '. ' + pieces().map(function (x) { return x.t; }).join('');
+            var u = new SpeechSynthesisUtterance(text);
+            u.onend = function () { $('speak').textContent = 'Read aloud'; };
+            s.speak(u);
+            $('speak').textContent = 'Stop';
+        });
+
+        if (!window.speechSynthesis) $('speak').hidden = true;
+
+        renderList();
+    })();
+    </script>
+</body>
+
+</html>

@@ -68,8 +68,9 @@
         -webkit-tap-highlight-color: transparent;
     }
 
-    #sadie {
-        margin-left: auto;
+    .seg { margin-left: auto; display: flex; gap: 8px; }
+
+    .seg button {
         min-height: 44px;
         padding: 0 14px;
         background: var(--surface);
@@ -78,11 +79,15 @@
         font-weight: 600;
     }
 
-    #sadie[aria-pressed="true"] {
+    .seg button[aria-pressed="true"] {
         background: var(--accent);
         border-color: var(--accent);
         color: var(--on-accent);
     }
+
+    main { transition: background-color .15s; }
+    main.done { background: #e03131; }
+    main.done #word { color: #fff; }
 
     main {
         flex: 1;
@@ -126,7 +131,11 @@
     <header>
         <a href="index.html">&larr; Home</a>
         <h1>Catchphrase</h1>
-        <button id="sadie" type="button" aria-pressed="false">Sadie mode</button>
+        <div class="seg" role="group" aria-label="Mode">
+            <button id="mEasy" type="button" aria-pressed="false">Easy</button>
+            <button id="mSadie" type="button" aria-pressed="false">Sadie</button>
+            <button id="mParty" type="button" aria-pressed="false">Party</button>
+        </div>
     </header>
 
     <main>
@@ -216,14 +225,49 @@
     rain coat, snow ball, snow man, sand box, fire pit, tree top, bird nest, fish tank, bus stop, car wash, toy box, top hat, ski mask, sun hat, bow tie, ear ring, lip balm, hair bow, high five, bear hug
     `;
 
+    // Party mode: harder words and phrases for grown-ups, played with a hidden timer.
+    const PARTY_LIST = `
+    break the ice, piece of cake, spill the beans, cold feet, under the weather, the elephant in the room, once in a blue moon, the last straw, hit the sack, bite the bullet, let sleeping dogs lie, burn the midnight oil,
+    barking up the wrong tree, a dime a dozen, the whole nine yards, kick the bucket, bite off more than you can chew, cost an arm and a leg, jump the gun, beat around the bush, back to square one, on thin ice, a blessing in disguise, the ball is in your court,
+    raining cats and dogs, curiosity killed the cat, the early bird gets the worm, don't cry over spilled milk, add fuel to the fire, a wild goose chase, the tip of the iceberg, throw in the towel, wolf in sheep's clothing, skeleton in the closet, face the music, hold your horses,
+
+    Star Wars, Harry Potter, Titanic, Jurassic Park, The Simpsons, Game of Thrones, Lord of the Rings, Back to the Future, Finding Nemo, The Lion King, Toy Story, Frozen, Shrek, The Matrix, Indiana Jones, Ghostbusters,
+    Spider-Man, Batman, Superman, Iron Man, Wonder Woman, Darth Vader, Yoda, Mickey Mouse, Winnie the Pooh, Mario, Pikachu, Minecraft, Pac-Man, Tetris, Fortnite, Monopoly,
+    Taylor Swift, Beyonce, Elvis, The Beatles, Michael Jackson, Elon Musk, Oprah, Shakespeare, Albert Einstein, Abraham Lincoln, Cleopatra, Napoleon, Santa Claus, the Mona Lisa, Statue of Liberty, Eiffel Tower,
+    Grand Canyon, Niagara Falls, Mount Everest, Great Wall of China, Hollywood, Las Vegas, Disneyland, Bermuda Triangle, Loch Ness Monster, Bigfoot, Area 51, Wi-Fi password,
+
+    jet lag, midlife crisis, group chat, awkward silence, student loans, traffic jam, road rage, happy hour, karaoke, bachelor party, Black Friday, autocorrect, selfie stick, dumpster fire, plot twist, photobomb,
+    participation trophy, deja vu, procrastination, nostalgia, gravity, black hole, time zone, peer pressure, small talk, white lie, social media, screen time, spoiler alert, binge watching, cliffhanger,
+    group project, job interview, blind date, first impression, fire drill, power outage, garage sale, yard sale, potluck, cookout, road trip, tailgate, family reunion, wedding toast, baby shower, retirement party,
+    elevator music, voicemail, spam email, reply all, lost luggage, security line, customs, layover, red-eye flight, boarding pass, tourist trap, souvenir, timeshare, mini golf, bumper cars, ferris wheel,
+
+    paperclip, thermostat, snow globe, lava lamp, disco ball, rubber duck, whoopee cushion, fortune cookie, pinata, scarecrow, weathervane, hourglass, sundial, compass, kaleidoscope, metronome, abacus, typewriter, rotary phone,
+    VHS tape, cassette tape, floppy disk, jukebox, pogo stick, rocking chair, hammock, bunk bed, murphy bed, garden gnome, tiki torch, leaf blower, snow blower, lawn flamingo, bird feeder, wind chime, welcome mat, doorknob, dust bunny, junk drawer,
+    selfie, emoji, hashtag, meme, podcast, streaming, influencer, drone, robot vacuum, smart speaker, electric scooter, food truck, escape room, trivia night, game show, reality TV,
+
+    sleepwalking, daydreaming, eavesdropping, tiptoeing, hitchhiking, moonwalking, skydiving, bungee jumping, scuba diving, zip lining, rock climbing, white water rafting, surfing, snowboarding, ice skating, belly dancing, line dancing, breakdancing, karate chop, cartwheel,
+    air guitar, lip syncing, hula hooping, juggling, magic trick, ventriloquist, mime, stand-up comedy, open mic, talent show, beauty pageant, mosh pit, crowd surfing, conga line, limbo, musical chairs, charades, pictionary, thumb war, arm wrestling,
+    wedding crasher, wing man, party pooper, couch potato, early bird, night owl, backseat driver, copycat, daredevil, jack of all trades, social butterfly, bookworm, control freak, drama queen, class clown, teacher's pet, black sheep, lone wolf, fish out of water, big cheese,
+
+    irony, sarcasm, karma, destiny, nightmare, mirage, loophole, paradox, alibi, bluff, jackpot, deadline, stalemate, ultimatum, cliche, trivia, rumor, gossip, hunch, fiasco,
+    awkward, grumpy, nervous, jealous, stubborn, clumsy, sneaky, cheesy, fancy, lazy, brave, silly, dizzy, grumble, giggle, shiver, wobble, whisper, tangled, stuffed,
+    pizza topping, deep dish, sushi roll, food coma, sweet tooth, midnight snack, leftovers, doggy bag, happy meal, drive-thru, all-you-can-eat, buffet, brunch, charcuterie board, avocado toast, pumpkin spice, hot sauce, cold brew, energy drink, birthday candles
+    `;
+
     const split = list => [...new Set(list.split(",").map(w => w.trim()).filter(Boolean))];
     const WORDS = split(LIST);
     const SADIE_WORDS = split(SADIE_LIST);
+    const PARTY_WORDS = split(PARTY_LIST);
+    const LISTS = { easy: WORDS, sadie: SADIE_WORDS, party: PARTY_WORDS };
 
     const $word = document.getElementById("word");
     const $next = document.getElementById("next");
     const $main = document.querySelector("main");
-    const $sadie = document.getElementById("sadie");
+    const $modes = {
+        easy: document.getElementById("mEasy"),
+        sadie: document.getElementById("mSadie"),
+        party: document.getElementById("mParty"),
+    };
 
     // localStorage can throw (private mode, blocked storage); the game works without it.
     const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -234,7 +278,7 @@
     let current = "";
 
     function nextWord() {
-        const list = sadie ? SADIE_WORDS : WORDS;
+        const list = LISTS[mode];
         let pool = list.filter(w => !used.has(w));
         if (!pool.length) {
             list.forEach(w => used.delete(w));
@@ -260,19 +304,113 @@
         }
     }
 
-    let sadie = load("catchphrase-sadie") === true;
-    const showMode = () => $sadie.setAttribute("aria-pressed", sadie);
-    showMode();
+    // ---- Party mode round timer ----
+    // Like the real game: the clock is hidden, you only hear it. The ticks speed up, then the buzzer
+    // goes off after a random 40 to 70 seconds, and whoever is holding the phone loses the round.
+    let audioCtx = null;
+    let wake = null;
+    let roundOn = false;
+    let roundStart = 0;
+    let roundLength = 0;
+    let tickTimer = 0;
 
-    $sadie.addEventListener("click", () => {
-        sadie = !sadie;
-        save("catchphrase-sadie", sadie);
-        showMode();
-        // Get rid of a word from the other list right away.
-        if (current) nextWord();
+    function beep(freq, dur, vol, type, delay = 0) {
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime + delay;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+        g.gain.setValueAtTime(vol, t + dur - 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+    }
+
+    function prepareAudio() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx && AC) audioCtx = new AC();
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function keepAwake(on) {
+        if (!on) { if (wake) { wake.release().catch(() => {}); wake = null; } return; }
+        if (navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { wake = l; }, () => {});
+    }
+
+    function tickRound() {
+        const elapsed = (performance.now() - roundStart) / 1000;
+        if (elapsed >= roundLength - 0.005) return endRound();
+        const frac = elapsed / roundLength;
+        beep(700 + 500 * frac, 0.07, 0.4, "sine");
+        const gap = Math.max(0.12, 0.9 - 0.78 * frac * frac);
+        tickTimer = setTimeout(tickRound, Math.min(gap, roundLength - elapsed) * 1000);
+    }
+
+    function startRound() {
+        prepareAudio();
+        roundLength = 40 + Math.random() * 30;
+        roundOn = true;
+        $main.classList.remove("done");
+        $next.textContent = "Next word";
+        roundStart = performance.now();
+        keepAwake(true);
+        nextWord();
+        clearTimeout(tickTimer);
+        tickRound();
+    }
+
+    function stopRound() {
+        roundOn = false;
+        clearTimeout(tickTimer);
+        keepAwake(false);
+        $main.classList.remove("done");
+    }
+
+    function endRound() {
+        stopRound();
+        for (let i = 0; i < 8; i++) beep(i % 2 ? 1500 : 1100, 0.22, 0.9, "square", i * 0.3);
+        $main.classList.add("done");
+        $word.className = "";
+        $word.textContent = "Time's up!";
+        fit();
+        $next.textContent = "Start round";
+    }
+
+    // ---- Modes ----
+    const saved = load("catchphrase-mode");
+    let mode = LISTS[saved] ? saved : load("catchphrase-sadie") === true ? "sadie" : "easy";
+
+    function setMode(m) {
+        stopRound();
+        mode = m;
+        save("catchphrase-mode", m);
+        for (const k in $modes) $modes[k].setAttribute("aria-pressed", k === m);
+        current = "";
+        $word.className = "hint";
+        if (m === "party") {
+            $word.textContent = "Tap Start round. Beeps get faster until the buzzer. Don't be holding it!";
+            $next.textContent = "Start round";
+        } else {
+            $word.textContent = "Tap the button for a word";
+            $next.textContent = "New word";
+        }
+    }
+
+    for (const k in $modes) $modes[k].addEventListener("click", () => setMode(k));
+
+    $next.addEventListener("click", () => {
+        if (mode !== "party") nextWord();
+        else if (roundOn) nextWord();
+        else startRound();
     });
-    $next.addEventListener("click", nextWord);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && roundOn) keepAwake(true); });
     addEventListener("resize", fit);
+    setMode(mode);
     </script>
 </body>
 

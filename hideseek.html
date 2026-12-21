@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <title>Hide &amp; Seek Timer</title>
+    <style>
+    :root {
+        color-scheme: light;
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f27;
+        --muted: #5d6675;
+        --border: #dfe3ea;
+        --accent: #3b6df0;
+        --on-accent: #ffffff;
+        --alarm: #e03131;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            color-scheme: dark;
+            --bg: #121212;
+            --surface: #1c1c1e;
+            --text: #e8e8ea;
+            --muted: #9a9a9f;
+            --border: #2e2e32;
+            --accent: #7aa2ff;
+            --on-accent: #0d1526;
+            --alarm: #ff6b6b;
+        }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-text-size-adjust: 100%;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    header { display: flex; align-items: center; gap: 16px; }
+    h1 { margin: 0; font-size: 1.2rem; }
+    a { color: var(--muted); text-decoration: none; }
+
+    button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .seg { margin-left: auto; display: flex; gap: 8px; }
+
+    .seg button {
+        min-height: 44px;
+        padding: 0 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    .seg button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+    }
+
+    main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        overflow: hidden;
+        transition: background-color .15s;
+    }
+
+    main.done { background: var(--alarm); color: #fff; }
+    main.done #msg { color: #fff; }
+    main.flash { background: color-mix(in srgb, var(--alarm) 35%, var(--surface)); }
+
+    #time {
+        margin: 0;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        font-size: clamp(5rem, 28vw, 14rem);
+    }
+
+    #msg { color: var(--muted); font-weight: 600; font-size: 1.4rem; text-align: center; min-height: 1.6em; }
+
+    #go {
+        flex: none;
+        height: clamp(72px, 22vh, 160px);
+        font-size: 1.8rem;
+        font-weight: 700;
+        background: var(--accent);
+        color: var(--on-accent);
+        border: 0;
+        border-radius: 18px;
+    }
+
+    #go.stop { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    </style>
+</head>
+
+<body>
+    <header>
+        <a href="index.html">&larr; Home</a>
+        <h1>Hide &amp; Seek</h1>
+        <div class="seg" role="group" aria-label="Hiding time">
+            <button id="d60" type="button" aria-pressed="true">1 min</button>
+            <button id="d120" type="button" aria-pressed="false">2 min</button>
+        </div>
+    </header>
+    <main id="stage">
+        <p id="time">1:00</p>
+        <div id="msg">Tap Start. Seekers close your eyes!</div>
+    </main>
+    <button id="go" type="button">Start</button>
+
+    <script>
+    (function () {
+        'use strict';
+
+        var stage = document.getElementById('stage');
+        var timeEl = document.getElementById('time');
+        var msgEl = document.getElementById('msg');
+        var go = document.getElementById('go');
+        var btns = { 60: document.getElementById('d60'), 120: document.getElementById('d120') };
+
+        var duration = parseInt(localStorage.getItem('hideseek.duration'), 10) === 120 ? 120 : 60;
+        var running = false;
+        var startAt = 0;
+        var cues = [];        // remaining-seconds values at which to tick, descending
+        var nextCue = 0;
+        var finished = false;
+        var timer = 0;
+        var ctx = null;
+        var wake = null;
+
+        function fmt(s) {
+            s = Math.max(0, Math.ceil(s - 1e-6));
+            return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+        }
+
+        function audio() {
+            if (!ctx) {
+                var AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) ctx = new AC();
+            }
+            if (ctx && ctx.state === 'suspended') ctx.resume();
+            return ctx;
+        }
+
+        function beep(freq, dur, vol, type, delay) {
+            if (!ctx) return;
+            var t = ctx.currentTime + (delay || 0);
+            var o = ctx.createOscillator();
+            var g = ctx.createGain();
+            o.type = type || 'sine';
+            o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+            g.gain.setValueAtTime(vol, t + dur - 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.start(t);
+            o.stop(t + dur + 0.02);
+        }
+
+        // Ticks get closer together and higher as time runs out:
+        // every 10s until 30s left, every 5s until 10s, every 1s until 5s, then every half second.
+        function buildCues(total) {
+            var out = [];
+            var r = total;
+            while (r > 0) {
+                r -= r > 30 ? 10 : r > 10 ? 5 : r > 5 ? 1 : 0.5;
+                if (r > 0) out.push(r);
+            }
+            return out;
+        }
+
+        function tick(remaining) {
+            var f = 520 + 700 * (1 - remaining / duration);
+            beep(f, remaining <= 5 ? 0.09 : 0.14, 0.35, 'sine');
+        }
+
+        function alarm() {
+            for (var i = 0; i < 8; i++) {
+                beep(i % 2 ? 1500 : 1100, 0.22, 0.9, 'square', i * 0.3);
+            }
+        }
+
+        function lock() {
+            if (navigator.wakeLock && navigator.wakeLock.request) {
+                navigator.wakeLock.request('screen').then(function (l) { wake = l; }, function () {});
+            }
+        }
+
+        function unlock() {
+            if (wake) { wake.release().catch(function () {}); wake = null; }
+        }
+
+        function render() {
+            timeEl.textContent = fmt(duration);
+        }
+
+        function setDuration(d) {
+            if (running) return;
+            duration = d;
+            localStorage.setItem('hideseek.duration', d);
+            btns[60].setAttribute('aria-pressed', d === 60);
+            btns[120].setAttribute('aria-pressed', d === 120);
+            reset();
+        }
+
+        function reset() {
+            running = false;
+            finished = false;
+            clearInterval(timer);
+            unlock();
+            stage.className = '';
+            go.textContent = 'Start';
+            go.className = '';
+            msgEl.textContent = 'Tap Start. Seekers close your eyes!';
+            render();
+        }
+
+        function loop() {
+            var remaining = duration - (performance.now() - startAt) / 1000;
+            while (nextCue < cues.length && remaining <= cues[nextCue] + 0.02) {
+                tick(cues[nextCue]);
+                nextCue++;
+            }
+            if (remaining <= 0) {
+                running = false;
+                finished = true;
+                clearInterval(timer);
+                unlock();
+                alarm();
+                timeEl.textContent = '0:00';
+                stage.className = 'done';
+                msgEl.textContent = 'Ready or not, here we come!';
+                go.textContent = 'Again';
+                go.className = '';
+                return;
+            }
+            timeEl.textContent = fmt(remaining);
+            stage.className = remaining <= 10 && Math.floor(remaining * 2) % 2 === 0 ? 'flash' : '';
+            msgEl.textContent = remaining <= 10 ? 'Almost time!' : 'Go hide!';
+        }
+
+        function start() {
+            if (!audio()) {
+                msgEl.textContent = 'Sound is not available here.';
+            }
+            cues = buildCues(duration);
+            nextCue = 0;
+            running = true;
+            finished = false;
+            beep(880, 0.6, 0.6, 'sine');
+            startAt = performance.now();
+            go.textContent = 'Stop';
+            go.className = 'stop';
+            lock();
+            clearInterval(timer);
+            timer = setInterval(loop, 50);
+            loop();
+        }
+
+        go.addEventListener('click', function () {
+            if (running) reset();
+            else if (finished) { reset(); start(); }
+            else start();
+        });
+
+        btns[60].addEventListener('click', function () { setDuration(60); });
+        btns[120].addEventListener('click', function () { setDuration(120); });
+
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && running) lock();
+        });
+
+        btns[60].setAttribute('aria-pressed', duration === 60);
+        btns[120].setAttribute('aria-pressed', duration === 120);
+        render();
+    })();
+    </script>
+</body>
+
+</html>
