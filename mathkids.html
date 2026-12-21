@@ -169,18 +169,24 @@
 
         function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
 
-        // Sadie: single-digit addition (0-9 + 0-9). Josh: multiplication, both numbers 2-12 (no 0s or 1s).
+        // Sadie: single-digit addition (0-9 + 0-9). Josh: multiplication (both numbers 2-12, no 0s or 1s) or division.
+        // Josh also gets division about half the time: divisor 2-12, whole-number answer 2-9 (like 40 / 5).
         function make(kid) {
-            var a, b, key;
+            var p;
             do {
-                if (kid === 'sadie') { a = rnd(0, 9); b = rnd(0, 9); }
-                else { a = rnd(2, 12); b = rnd(2, 12); }
-                key = kid + a + ',' + b;
-            } while (key === last);
-            last = key;
-            return kid === 'sadie'
-                ? { kid: kid, text: a + ' + ' + b, answer: a + b }
-                : { kid: kid, text: a + ' \u00d7 ' + b, answer: a * b };
+                if (kid === 'sadie') {
+                    var a = rnd(0, 9), b = rnd(0, 9);
+                    p = { kid: kid, text: a + ' + ' + b, answer: a + b };
+                } else if (Math.random() < 0.5) {
+                    var d = rnd(2, 12), q = rnd(2, 9);
+                    p = { kid: kid, text: (d * q) + ' \u00f7 ' + d, answer: q };
+                } else {
+                    var m = rnd(2, 12), n = rnd(2, 12);
+                    p = { kid: kid, text: m + ' \u00d7 ' + n, answer: m * n };
+                }
+            } while (p.text === last);
+            last = p.text;
+            return p;
         }
 
         function pick() {
