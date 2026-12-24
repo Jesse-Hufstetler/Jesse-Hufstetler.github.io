@@ -173,24 +173,30 @@
     }
 
 
-    details.more {
-        margin-top: 20px;
-        border-top: 1px solid var(--border);
-        padding-top: 16px;
+    .compact { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .compact .card { min-height: 0; gap: .4rem; padding: 3px 10px 3px 6px; }
+    .compact .card strong { font-size: .8rem; }
+    .compact .ic { font-size: .75rem; }
+
+    .untitled { margin-top: 18px; }
+
+    .untitled .compact { margin-top: 0; }
+    @media (max-width: 639px) {
+        .compact { flex-direction: column; }
     }
 
-    details.more summary {
-        cursor: pointer;
-        color: var(--muted);
-        padding: 8px 0;
-        list-style: none;
-        user-select: none;
+    .tip {
+        position: absolute;
+        z-index: 10;
+        max-width: min(280px, calc(100vw - 16px));
+        padding: 6px 9px;
+        font-size: .8rem;
+        line-height: 1.35;
+        color: var(--bg);
+        background: var(--text);
+        border-radius: 8px;
+        pointer-events: none;
     }
-
-    details.more summary::-webkit-details-marker { display: none; }
-    details.more summary::before { content: "\25B8  "; }
-    details.more[open] summary::before { content: "\25BE  "; }
-    details.more summary:hover { color: var(--text); }
 
     footer { margin-top: 40px; font-size: .85rem; color: var(--muted); }
     footer a { color: var(--accent); }
@@ -198,6 +204,35 @@
     @media (prefers-reduced-motion: reduce) {
         .card { transition: none; }
         .card:hover { transform: none; }
+    }
+
+    /* Wide screens: everything scales up together, and the small pills line up in columns. */
+    @media (min-width: 900px) {
+        main { max-width: 1280px; padding: 28px 20px 48px; }
+        h1 { font-size: 2.25rem; }
+        .tagline { font-size: 1.05rem; }
+        header { margin-bottom: 18px; }
+        h2 { font-size: .95rem; margin: 28px 0 10px; }
+
+        .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .grid .card { min-height: 84px; padding: 14px 16px; gap: .85rem; }
+        .grid .card strong { font-size: 1.12rem; }
+        .grid .card .tx span { font-size: .92rem; }
+        .grid .ic { font-size: 1.25rem; }
+
+        .compact { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+        .untitled { margin-top: 28px; }
+        .compact .card { min-height: 42px; gap: .55rem; padding: 6px 10px 6px 8px; }
+        .compact .card strong { font-size: .95rem; }
+        .compact .ic { font-size: .9rem; }
+
+        .tip { font-size: .92rem; max-width: 340px; }
+    }
+    @media (min-width: 900px) and (max-width: 1199px) {
+        .compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1600px) and (min-height: 850px) {
+        main { zoom: 1.2; }
     }
     </style>
 </head>
@@ -223,6 +258,7 @@
         <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8 M12 17v4"/></symbol>
         <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z M7 13l2 2 M10 10l2 2 M13 7l2 2"/></symbol>
         <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+        <symbol id="i-speaker" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2.5"/><circle cx="12" cy="14.5" r="3.9"/><circle cx="12" cy="6.3" r="1"/></symbol>
         <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8 M8 11h.01 M12 11h.01 M16 11h.01 M8 15h.01 M12 15h.01 M16 15h.01 M8 19h.01 M12 19h.01"/></symbol>
         <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
         <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0 M5 13a10 10 0 0 1 14 0 M8.5 16.5a5 5 0 0 1 7 0 M12 20h.01"/></symbol>
@@ -249,78 +285,91 @@
             </div>
         </header>
 
-        <section>
-            <h2><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg>Vibecoded</h2>
+        <section aria-label="Highlights">
             <div class="grid">
                 <a class="card ext" href="https://vibeclones.github.io/" style="--c:#7c5cff"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><div class="tx"><strong>Vibeclones</strong><span>AI-powered browser software clones</span></div></a>
                 <a class="card ext" href="https://jesse-hufstetler.github.io/open-models/" style="--c:#2dd4bf"><svg class="ic" aria-hidden="true"><use href="#i-heatgrid"/></svg><div class="tx"><strong>Open Models</strong><span>Sortable table of open-weight LLMs with benchmark scores and RAM needs, for self-hosting</span></div></a>
                 <a class="card" href="weather.html" style="--c:#f0b35a"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg><div class="tx"><strong>Weather Consensus</strong><span>Compare forecasts from many sources on one timeline</span></div></a>
-                <a class="card" href="money-3d.html" style="--c:#f08c00"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg><div class="tx"><strong>Big Money in 3D</strong><span>Fly around piles of $20 bills up to $100 trillion</span></div></a>
-                <a class="card" href="chordChart.html" style="--c:#67a336"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><div class="tx"><strong>Chord Chart Formatter</strong><span>Paste Planning Center chart markup and print it with Nashville numbers and chord names, transposed, on as few pages as possible</span></div></a>
-                <a class="card" href="fretboardCheatSheet.html" style="--c:#67a336"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><div class="tx"><strong>Fretboard Cheat Sheet</strong><span>Printable guitar and bass maps of the 1/4/5/6 chord roots and noodle zone, in any key</span></div></a>
-                <a class="card ext" href="https://github.com/Jesse-Hufstetler/weather-clock-scr/releases" style="--c:#4dabf7"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><div class="tx"><strong>Weather Clock Screensaver</strong><span>Windows screensaver showing a clock with the weather consensus</span></div></a>
-                <a class="card ext" href="https://github.com/Jesse-Hufstetler/farlens/releases" style="--c:#12a8a8"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><div class="tx"><strong>Farlens</strong><span>Windows tray magnifier for sitting far from the screen, on a floating 3D plane that follows the mouse</span></div></a>
+                <a class="card" href="formulas.html" style="--c:#d6409f"><svg class="ic" aria-hidden="true"><use href="#i-calc"/></svg><div class="tx"><strong>Formulas</strong><span>Calculators for audio, decibels, temperature and dew point, biking, Tesla charging and color</span></div></a>
+                <a class="card" href="RandomVerse.html" style="--c:#f4a261"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><div class="tx"><strong>Random Bible Verse</strong><span>Opens a Bible verse picked at random</span></div></a>
+                <a class="card" href="passwords.html" style="--c:#868e96"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg><div class="tx"><strong>Random Passwords</strong><span>Strong passwords that are easy to type on a TV or phone keyboard</span></div></a>
+            </div>
+        </section>
+
+        <section class="untitled" aria-label="Utilities">
+            <div class="compact">
+                <a class="card" data-tip="Fly around piles of $20 bills up to $100 trillion" aria-description="Fly around piles of $20 bills up to $100 trillion" href="money-3d.html" style="--c:#f08c00"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg><div class="tx"><strong>Big Money in 3D</strong></div></a>
+                <a class="card" data-tip="Page through blocks of Unicode symbols to see which ones your device can draw" aria-description="Page through blocks of Unicode symbols to see which ones your device can draw" href="unicode.html" style="--c:#adb5bd"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg><div class="tx"><strong>Unicode Test Page</strong></div></a>
+                <a class="card" data-tip="See how your device draws emoji" aria-description="See how your device draws emoji" href="EmojiTest.html" style="--c:#e0b97d"><svg class="ic" aria-hidden="true"><use href="#i-smile"/></svg><div class="tx"><strong>Emoji Test Page</strong></div></a>
+                <a class="card" data-tip="The current date and time, ready to copy, including a file-name-friendly version" aria-description="The current date and time, ready to copy, including a file-name-friendly version" href="timestamp.html" style="--c:#15aabf"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div class="tx"><strong>Timestamp Generator</strong></div></a>
+                <a class="card" data-tip="Type a decimal and see where it falls on a ruler" aria-description="Type a decimal and see where it falls on a ruler" href="DecimalToRuler.html" style="--c:#f59f00"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg><div class="tx"><strong>Decimal to Ruler Tool</strong></div></a>
+                <a class="card" data-tip="The usual addresses and default logins for a home router" aria-description="The usual addresses and default logins for a home router" href="FindYourRouter.html" style="--c:#20c997"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><div class="tx"><strong>Find Your Router</strong></div></a>
+                <a class="card" data-tip="A blank page named with dashes, for use as a bookmark separator" aria-description="A blank page named with dashes, for use as a bookmark separator" href="divider.html" style="--c:#8a8a8a"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg><div class="tx"><strong>Divider webpage</strong></div></a>
+                <a class="card" data-tip="A visual guide to common screen resolutions" aria-description="A visual guide to common screen resolutions" href="Resolutions.html" style="--c:#3b6df0"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><div class="tx"><strong>Screen Resolutions</strong></div></a>
+                <a class="card" data-tip="Compare the sizes of common laptops, monitors and TVs" aria-description="Compare the sizes of common laptops, monitors and TVs" href="Screens.html" style="--c:#4c6ef5"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg><div class="tx"><strong>Screen Sizes</strong></div></a>
+                <a class="card" data-tip="A chart of where the bass notes sit by frequency" aria-description="A chart of where the bass notes sit by frequency" href="BassNotes.html" style="--c:#845ef7"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><div class="tx"><strong>Bass Notes</strong></div></a>
+                <a class="card" data-tip="Opens a near-death experience report picked at random" aria-description="Opens a near-death experience report picked at random" href="RandomNDE.html" style="--c:#55c0db"><svg class="ic" aria-hidden="true"><use href="#i-nde"/></svg><div class="tx"><strong>Random NDE</strong></div></a>
+                <a class="card" data-tip="A random toon or page from homestarrunner.com" aria-description="A random toon or page from homestarrunner.com" href="hrrando.html" style="--c:#e03131"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><div class="tx"><strong>Random Homestar Runner</strong></div></a>
+                <a class="card" data-tip="Picks a restaurant when nobody can decide" aria-description="Picks a restaurant when nobody can decide" href="restaurant.html" style="--c:#fa5252"><svg class="ic" aria-hidden="true"><use href="#i-utensils"/></svg><div class="tx"><strong>Random Restaurant</strong></div></a>
+                <a class="card ext" data-tip="Windows screensaver showing a clock with the weather consensus" aria-description="Windows screensaver showing a clock with the weather consensus" href="https://github.com/Jesse-Hufstetler/weather-clock-scr/releases" style="--c:#4dabf7"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><div class="tx"><strong>Weather Clock Screensaver</strong></div></a>
+                <a class="card" data-tip="Chat with a small language model that runs right in your browser" aria-description="Chat with a small language model that runs right in your browser" href="webllm-console.html" style="--c:#6b8cae"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg><div class="tx"><strong>Local LLM Toy</strong></div></a>
+                <a class="card" data-tip="Explore the H3 hex grid on a globe, with three-word names for neighborhood-sized cells" aria-description="Explore the H3 hex grid on a globe, with three-word names for neighborhood-sized cells" href="h3-globe.html" style="--c:#e8590c"><svg class="ic" aria-hidden="true"><use href="#i-hexmesh"/></svg><div class="tx"><strong>H3 Hexagons on a 3D Globe</strong></div></a>
+                <a class="card ext" data-tip="Windows tray magnifier for sitting far from the screen, on a floating 3D plane that follows the mouse" aria-description="Windows tray magnifier for sitting far from the screen, on a floating 3D plane that follows the mouse" href="https://github.com/Jesse-Hufstetler/farlens/releases" style="--c:#12a8a8"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><div class="tx"><strong>Farlens</strong></div></a>
+                <a class="card" data-tip="Paste Planning Center chart markup and print it with Nashville numbers and chord names, transposed, on as few pages as possible" aria-description="Paste Planning Center chart markup and print it with Nashville numbers and chord names, transposed, on as few pages as possible" href="chordChart.html" style="--c:#67a336"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><div class="tx"><strong>Chord Chart Formatter</strong></div></a>
+                <a class="card" data-tip="Printable guitar and bass maps of the 1/4/5/6 chord roots and noodle zone, in any key" aria-description="Printable guitar and bass maps of the 1/4/5/6 chord roots and noodle zone, in any key" href="fretboardCheatSheet.html" style="--c:#67a336"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><div class="tx"><strong>Fretboard Cheat Sheet</strong></div></a>
+                <a class="card" data-tip="An old kids dashboard with the time, weather and activities" aria-description="An old kids dashboard with the time, weather and activities" href="JoshSadieDash.html" style="--c:#ff8787"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><div class="tx"><strong>(Old) Josh &amp; Sadie Dash</strong></div></a>
+                <a class="card ext" data-tip="Theme files from earlier versions of the Reaper audio editor" aria-description="Theme files from earlier versions of the Reaper audio editor" href="https://github.com/Jesse-Hufstetler/Jesse-Hufstetler.github.io/tree/main/DefaultReaperThemes" style="--c:#e64980"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><div class="tx"><strong>Old Default Reaper Themes</strong></div></a>
+                <a class="card ext" data-tip="From before I knew GitHub would host a site for free" aria-description="From before I knew GitHub would host a site for free" href="http://glowshrimpsoftware.com/" style="--c:#ff6b6b"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><div class="tx"><strong>My Other Site</strong></div></a>
+                <a class="card ext" data-tip="The GitHub repository behind this page" aria-description="The GitHub repository behind this page" href="https://github.com/Jesse-Hufstetler/Jesse-Hufstetler.github.io/tree/main" style="--c:#adb5bd"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><div class="tx"><strong>Code for this site</strong></div></a>
             </div>
         </section>
 
         <section>
-            <h2><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg>Randomizers</h2>
-            <div class="grid medium">
-                <a class="card" href="passwords.html" style="--c:#868e96"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg><div class="tx"><strong>Random Passwords</strong></div></a>
-                <a class="card" href="RandomNDE.html" style="--c:#55c0db"><svg class="ic" aria-hidden="true"><use href="#i-nde"/></svg><div class="tx"><strong>Random NDE</strong></div></a>
-                <a class="card" href="RandomVerse.html" style="--c:#f4a261"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><div class="tx"><strong>Random Bible Verse</strong></div></a>
-                <a class="card" href="hrrando.html" style="--c:#e03131"><svg class="ic" aria-hidden="true"><use href="#i-tv"/></svg><div class="tx"><strong>Random Homestar Runner</strong><span>homestarrunner.com toon/page</span></div></a>
-                <a class="card" href="chrando.html" style="--c:#1c7ed6"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><div class="tx"><strong>Random Coding Horror</strong><span>blog.codinghorror.com page</span></div></a>
-                <a class="card" href="josrando.html" style="--c:#ae3ec9"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><div class="tx"><strong>Random Joel on Software</strong><span>joelonsoftware.com page</span></div></a>
-                <a class="card" href="restaurant.html" style="--c:#fa5252"><svg class="ic" aria-hidden="true"><use href="#i-utensils"/></svg><div class="tx"><strong>Random Restaurant</strong></div></a>
+            <h2><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Josh &amp; Sadie Games</h2>
+            <div class="compact">
+                <a class="card" data-tip="Easy and Sadie modes, or timed Party mode" aria-description="Easy and Sadie modes, or timed Party mode" href="catchphrase.html" style="--c:#20c997"><svg class="ic" aria-hidden="true"><use href="#i-smile"/></svg><div class="tx"><strong>Catchphrase</strong></div></a>
+                <a class="card" data-tip="1 or 2 minute countdown with beeps" aria-description="1 or 2 minute countdown with beeps" href="hideseek.html" style="--c:#fab005"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div class="tx"><strong>Hide &amp; Seek Timer</strong></div></a>
+                <a class="card" data-tip="Sadie: addition. Josh: multiplication" aria-description="Sadie: addition. Josh: multiplication" href="mathkids.html" style="--c:#845ef7"><svg class="ic" aria-hidden="true"><use href="#i-calc"/></svg><div class="tx"><strong>Math Problems</strong></div></a>
+                <a class="card" data-tip="100 fill-in-the-blank stories" aria-description="100 fill-in-the-blank stories" href="madlibs.html" style="--c:#f06595"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg><div class="tx"><strong>Mad Libs</strong></div></a>
             </div>
         </section>
-
-        <section>
-            <h2><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Tools &amp; Reference</h2>
-            <div class="grid narrow">
-                <a class="card" href="Resolutions.html" style="--c:#3b6df0"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><div class="tx"><strong>Screen Resolutions</strong></div></a>
-                <a class="card" href="Screens.html" style="--c:#4c6ef5"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg><div class="tx"><strong>Screen Sizes</strong></div></a>
-                <a class="card" href="BassNotes.html" style="--c:#845ef7"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><div class="tx"><strong>Bass Notes</strong></div></a>
-                <a class="card" href="formulas.html" style="--c:#d6409f"><svg class="ic" aria-hidden="true"><use href="#i-calc"/></svg><div class="tx"><strong>Formulas</strong></div></a>
-                <a class="card" href="DecimalToRuler.html" style="--c:#f59f00"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg><div class="tx"><strong>Decimal to Ruler Tool</strong></div></a>
-                <a class="card" href="timestamp.html" style="--c:#15aabf"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div class="tx"><strong>Timestamp Generator</strong></div></a>
-                <a class="card" href="FindYourRouter.html" style="--c:#20c997"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><div class="tx"><strong>Find Your Router</strong></div></a>
-                <a class="card" href="EmojiTest.html" style="--c:#e0b97d"><svg class="ic" aria-hidden="true"><use href="#i-smile"/></svg><div class="tx"><strong>Emoji Test Page</strong></div></a>
-                <a class="card" href="unicode.html" style="--c:#adb5bd"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg><div class="tx"><strong>Unicode Test Page</strong></div></a>
-                <a class="card" href="divider.html" style="--c:#8a8a8a"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg><div class="tx"><strong>Divider webpage</strong><span>Bookmark separator</span></div></a>
-                <a class="card ext" href="https://github.com/Jesse-Hufstetler/Jesse-Hufstetler.github.io/tree/main/DefaultReaperThemes" style="--c:#e64980"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><div class="tx"><strong>Old Default Reaper Themes</strong></div></a>
-            </div>
-        </section>
-
-        <details class="more" id="more">
-            <summary>More</summary>
-
-            <section>
-                <h2><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Personal Projects</h2>
-                <div class="grid">
-                    <a class="card" href="webllm-console.html" style="--c:#6b8cae"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg><div class="tx"><strong>Local LLM Toy</strong></div></a>
-                    <a class="card" href="h3-globe.html" style="--c:#e8590c"><svg class="ic" aria-hidden="true"><use href="#i-hexmesh"/></svg><div class="tx"><strong>H3 Hexagons on a 3D Globe</strong></div></a>
-                    <a class="card" href="catchphrase.html" style="--c:#20c997"><svg class="ic" aria-hidden="true"><use href="#i-smile"/></svg><div class="tx"><strong>Catchphrase</strong><span>Easy and Sadie modes, or timed Party mode</span></div></a>
-                    <a class="card" href="hideseek.html" style="--c:#fab005"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div class="tx"><strong>Hide &amp; Seek Timer</strong><span>1 or 2 minute countdown with beeps</span></div></a>
-                    <a class="card" href="mathkids.html" style="--c:#845ef7"><svg class="ic" aria-hidden="true"><use href="#i-calc"/></svg><div class="tx"><strong>Math Problems</strong><span>Sadie: addition. Josh: multiplication</span></div></a>
-                    <a class="card" href="madlibs.html" style="--c:#f06595"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg><div class="tx"><strong>Mad Libs</strong><span>100 fill-in-the-blank stories</span></div></a>
-                    <a class="card" href="JoshSadieDash.html" style="--c:#ff8787"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><div class="tx"><strong>Josh &amp; Sadie Dash</strong></div></a>
-                    <a class="card" href="dash.html" style="--c:#868e96"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><div class="tx"><strong>Chromebook Dash</strong></div></a>
-                    <a class="card" href="dash2.html" style="--c:#adb5bd"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><div class="tx"><strong>Custom Screensaver for my PCs</strong><span>For use with ZenProjects' Chromium-Web-Page-Screensaver (github.com/ZenProjects)</span></div></a>
-                </div>
-            </section>
-
-            <section>
-                <h2><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>Elsewhere</h2>
-                <div class="grid">
-                    <a class="card ext" href="http://glowshrimpsoftware.com/" style="--c:#ff6b6b"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><div class="tx"><strong>My Other Site</strong><span>From before I knew GitHub would host a site for free</span></div></a>
-                    <a class="card ext" href="http://glowshrimpsoftware.com/vault.html" style="--c:#a1887f"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg><div class="tx"><strong>The Vault</strong><span>The page from my other site where there is SUPER old stuff</span></div></a>
-                    <a class="card ext" href="https://github.com/Jesse-Hufstetler/Jesse-Hufstetler.github.io/tree/main" style="--c:#adb5bd"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg><div class="tx"><strong>Code for this site</strong></div></a>
-                </div>
-            </section>
-        </details>
     </main>
+
+    <script>
+    // Instant tooltips for the pills that have no visible subtitle. Mouse and keyboard only.
+    (function () {
+        var tip = document.createElement("div");
+        tip.className = "tip";
+        tip.setAttribute("aria-hidden", "true");
+        tip.hidden = true;
+        document.body.appendChild(tip);
+
+        function show(card) {
+            tip.textContent = card.dataset.tip;
+            tip.style.left = tip.style.top = "0px";
+            tip.hidden = false;
+            var r = card.getBoundingClientRect();
+            var width = document.documentElement.clientWidth;
+            var left = Math.min(Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2), width - tip.offsetWidth - 8);
+            var below = r.bottom + 6;
+            var top = below + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 6 : below;
+            tip.style.left = left + scrollX + "px";
+            tip.style.top = top + scrollY + "px";
+        }
+
+        function hide() { tip.hidden = true; }
+
+        document.querySelectorAll("[data-tip]").forEach(function (card) {
+            card.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") show(card); });
+            card.addEventListener("pointerleave", hide);
+            card.addEventListener("focus", function () { if (card.matches(":focus-visible")) show(card); });
+            card.addEventListener("blur", hide);
+        });
+        addEventListener("scroll", hide, { passive: true });
+        addEventListener("resize", hide);
+        addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+    })();
+    </script>
 
 </body>
 
