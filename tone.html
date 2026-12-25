@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <title>Tone Generator</title>
+    <style>
+    :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f27;
+        --muted: #5d6675;
+        --border: #dfe3ea;
+        --accent: #3b6df0;
+        --accent-soft: #e4ebfe;
+        --mark: #c2410c;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg: #121212;
+            --surface: #1c1c1e;
+            --text: #e8e8ea;
+            --muted: #9a9a9f;
+            --border: #3a3a3f;
+            --accent: #7aa2ff;
+            --accent-soft: #2b344a;
+            --mark: #ff9f5a;
+        }
+    }
+
+    * { box-sizing: border-box; }
+
+    html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.4; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 16px 12px 40px; }
+
+    a { color: var(--accent); }
+
+    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+
+    h2 {
+        margin: 0 0 6px;
+        font-size: .78rem;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        color: var(--muted);
+    }
+
+    header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+
+    section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+    }
+
+    button, input { font: inherit; color: inherit; }
+
+    button {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 12px;
+        cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+    button:focus-visible, input:focus-visible, .slider [role="slider"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .muted { color: var(--muted); font-size: .85rem; }
+
+    /* Readout */
+    .readout { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; }
+    #play { min-width: 110px; padding: 14px 20px; font-size: 1.1rem; font-weight: 600; }
+    .stat small { display: block; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+    .stat b { display: block; font-size: 2rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    #hz { width: 9.5ch; font-size: 2rem; font-weight: 700; background: transparent; border: 0; border-bottom: 1px dashed var(--border); padding: 0; font-variant-numeric: tabular-nums; }
+    #noteName { min-width: 4.5ch; }
+    #midi { min-width: 6.5ch; }
+    #info { flex: 1 1 180px; margin: 0; font-size: .85rem; color: var(--muted); }
+
+    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
+    .head h2 { margin: 0; }
+    #presets { gap: 6px; }
+    #presets button { padding: 3px 9px; font-size: .85rem; }
+    #presets .muted { font-size: .75rem; }
+
+    /* Arrow-shaped step buttons. The button's own color is the outline, and ::before
+       fills the inside with the same shape, one pixel smaller. */
+    .steps { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+    .steps button {
+        --edge: var(--muted);
+        --fill: var(--surface);
+        position: relative;
+        isolation: isolate;
+        min-width: 128px;
+        padding: 8px 14px;
+        border: 0;
+        border-radius: 0;
+        background: var(--edge);
+        white-space: nowrap;
+    }
+    .steps button::before { content: ""; position: absolute; inset: 1px; z-index: -1; background: var(--fill); }
+    .steps .down, .steps .down::before { clip-path: polygon(0 50%, 18px 0, 100% 0, 100% 100%, 18px 100%); }
+    .steps .up, .steps .up::before { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%); }
+    .steps .down { padding-left: 26px; }
+    .steps .up { padding-right: 26px; }
+    .steps button:hover, .steps button:focus-visible { --edge: var(--accent); }
+    .steps button:focus-visible { --fill: var(--accent-soft); }
+    .steps button:active { --fill: var(--accent-soft); }
+
+    /* Sliders. Each .slider is one axis: --p (0 to 1) places a thing along it. */
+    .axis { padding: 0 38px; }
+    .slider { position: relative; user-select: none; -webkit-user-select: none; }
+    #coarse { height: 72px; }
+    #fine { height: 128px; }
+    .hit { position: absolute; left: 0; right: 0; height: 32px; cursor: pointer; touch-action: none; border-radius: 6px; }
+    #coarse .hit { top: 20px; }
+    #fine .hit { top: 34px; }
+    .line { position: absolute; left: 0; right: 0; top: 13px; height: 6px; border-radius: 3px; background: var(--border); }
+    .thumb {
+        position: absolute;
+        top: 16px;
+        left: calc(var(--p) * 100%);
+        width: 18px;
+        height: 30px;
+        border-radius: 6px;
+        background: var(--accent);
+        border: 2px solid var(--surface);
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+    }
+    /* On the fine slider, round-hertz lines sit above the track and note lines below it. */
+    #fine .tick:not(.mark) { top: 19px; height: 11px; }
+    #fine .tick.eq:not(.mark) { top: 1px; height: 12px; opacity: .7; }
+    #fine .tick.eq.small:not(.mark) { top: 7px; height: 6px; opacity: .4; }
+    .hz-num {
+        position: absolute;
+        top: 19px;
+        left: calc(var(--p) * 100%);
+        transform: translateX(-50%);
+        font-size: .72rem;
+        line-height: 1.25;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+    }
+
+    /* The full-range slider glides when something else moves it, but sticks to the pointer while dragged. */
+    #coarse .hit:not(.dragging) .thumb { transition: left .06s ease-out, bottom .06s ease-out; }
+    @media (prefers-reduced-motion: reduce) { #coarse .hit:not(.dragging) .thumb { transition: none; } }
+    .tick { position: absolute; top: 6px; left: calc(var(--p) * 100%); width: 1px; height: 20px; background: var(--muted); opacity: .45; pointer-events: none; }
+    .tick.minor { top: 10px; height: 12px; opacity: .3; }
+    .tick.mark { width: 3px; margin-left: -1px; top: 2px; height: 28px; background: var(--mark); opacity: 1; }
+    .lab {
+        position: absolute;
+        left: calc(var(--p) * 100%);
+        transform: translateX(-50%);
+        text-align: center;
+        font-size: .7rem;
+        line-height: 1.25;
+        white-space: nowrap;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+    }
+    .lab b { display: block; font-size: .85rem; color: var(--text); }
+    .lab span { display: block; }
+    #coarse .lab { top: 54px; font-size: .8rem; color: var(--text); }
+    #fine .lab {
+        top: 70px;
+        width: calc(100% / 12 - 6px);
+        padding: 3px 0 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background: var(--surface);
+        border: 1px solid var(--muted);
+        border-radius: 8px;
+        box-shadow: 0 2px 0 var(--border);
+        pointer-events: auto;
+    }
+    #fine .lab:hover { border-color: var(--accent); }
+    #fine .lab:active { box-shadow: none; margin-top: 2px; }
+    #fine .lab.current { border-color: var(--accent); background: var(--accent-soft); }
+    #fine .lab.current b { color: var(--accent); }
+    #fine .lab em { position: absolute; bottom: calc(100% + 54px); left: 50%; transform: translateX(-50%); font-style: normal; font-weight: 700; color: var(--mark); }
+
+    .channel { margin-left: auto; }
+    .split { display: flex; margin-top: 2px; }
+    .split button { border-radius: 0; margin-left: -1px; min-width: 62px; }
+    .split button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+    .split button:last-child { border-radius: 0 8px 8px 0; }
+    /* Lift the lit and hovered segments so their borders aren't covered by the neighbor. */
+    .split button[aria-pressed="true"], .split button:hover, .split button:focus-visible { position: relative; z-index: 1; }
+    .vol { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+    .vol > span:first-child { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+    #volume { flex: 1; min-width: 0; accent-color: var(--accent); }
+    #dbText { min-width: 6ch; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+    .sliders section { min-width: 0; }
+
+    /* Tall skinny screens: stand the two frequency sliders up, side by side. */
+    @media (max-width: 700px) and (orientation: portrait) {
+        .sliders { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
+        .sliders section { padding: 10px 8px; }
+        #info { flex-basis: 100%; min-height: 2.8em; }
+        #presets button { white-space: nowrap; }
+        #presets .muted { display: none; }
+        /* Octaves on one row and semitones on the next, down on the left and up on the right. */
+        .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .steps button { min-width: 0; padding: 8px 4px; font-size: .75rem; }
+        .steps .down { padding-left: 14px; }
+        .steps .up { padding-right: 14px; }
+        .steps [data-step="12"] { order: 1; }
+        .steps [data-step="-1"] { order: 2; }
+        .steps [data-step="1"] { order: 3; }
+        .steps [data-step="-12"] { order: 0; }
+        .axis { padding: 14px 0; }
+        #coarse, #fine { height: max(440px, 62vh); }
+        .hit { right: auto; top: 0; bottom: 0; width: 32px; height: auto; }
+        #coarse .hit { top: 0; left: 8px; }
+        #fine .hit { top: 0; left: 34px; }
+        .line { top: 0; bottom: 0; left: 13px; right: auto; width: 6px; height: auto; }
+        .thumb { top: auto; left: 16px; bottom: calc(var(--p) * 100%); width: 30px; height: 18px; transform: translate(-50%, 50%); }
+        .tick { top: auto; left: 6px; bottom: calc(var(--p) * 100%); width: 20px; height: 1px; }
+        .tick.minor { top: auto; left: 10px; width: 12px; height: 1px; }
+        .tick.mark { top: auto; left: 2px; width: 28px; height: 3px; margin: 0 0 -1px; }
+        .lab { left: auto; top: auto; bottom: calc(var(--p) * 100%); transform: translateY(50%); text-align: left; }
+        #coarse .lab { top: auto; left: 48px; }
+        #fine .lab { top: auto; left: 70px; width: calc(100% - 70px); height: auto; padding: 1px 6px; display: block; }
+        #fine .lab:active { margin: 0 0 -2px; }
+        #fine .tick:not(.mark) { top: auto; left: 19px; width: 11px; height: 1px; }
+        #fine .tick.eq:not(.mark) { top: auto; left: 1px; width: 12px; height: 1px; }
+        #fine .tick.eq.small:not(.mark) { top: auto; left: 7px; width: 6px; height: 1px; }
+        .hz-num { top: auto; left: 0; width: 32px; bottom: calc(var(--p) * 100%); transform: translateY(50%); text-align: right; }
+        #fine .lab b, #fine .lab span { display: inline; margin-right: 4px; }
+        #fine .lab span.hzv { display: block; }
+        #fine .lab em { position: absolute; bottom: auto; left: auto; right: 6px; top: 50%; transform: translateY(-50%); }
+    }
+    </style>
+</head>
+
+<body>
+    <main>
+        <header>
+            <h1>Tone Generator</h1>
+            <a href="index.html">My other stuff</a>
+        </header>
+
+        <section aria-label="Tone and output">
+            <div class="readout">
+                <button id="play" type="button" aria-pressed="false">▶ Play</button>
+                <label class="stat"><small>Frequency (Hz)</small><input id="hz" type="text" inputmode="decimal" autocomplete="off"></label>
+                <div class="stat"><small>Note</small><b id="noteName"></b></div>
+                <div class="stat"><small>MIDI</small><b id="midi"></b></div>
+                <p id="info"></p>
+                <div class="stat channel">
+                    <small>Output channel</small>
+                    <div class="split" role="group" aria-label="Output channel">
+                        <button type="button" data-ch="left" title="Left speaker only">Left</button>
+                        <button type="button" data-ch="mid" aria-pressed="true" title="The same signal in left and right">Mid</button>
+                        <button type="button" data-ch="side" title="Left and right, with the right one inverted">Side</button>
+                        <button type="button" data-ch="right" title="Right speaker only">Right</button>
+                    </div>
+                </div>
+            </div>
+            <label class="vol" title="dBFS: 0 is the loudest your device can play at its current system volume">
+                <span>Volume</span>
+                <input id="volume" type="range" min="-60" max="0" step="1" value="-20" aria-label="Volume in decibels">
+                <span id="dbText"></span>
+            </label>
+        </section>
+
+        <div class="sliders">
+            <section aria-label="Full range">
+                <div class="head">
+                    <h2>Full range</h2>
+                    <div class="row" id="presets" role="group" aria-label="Jump to a frequency"></div>
+                </div>
+                <div class="muted"><span style="color:var(--mark)">▮</span> Lowest notes of a 5-string (B0) and 4-string (E1) bass</div>
+                <div class="axis">
+                    <div class="slider" id="coarse">
+                        <div class="hit" role="slider" tabindex="0" aria-label="Frequency, full range"><div class="line"></div><div class="thumb"></div></div>
+                    </div>
+                </div>
+            </section>
+
+            <section aria-label="Fine tuning">
+                <h2>Fine tune</h2>
+                <div class="axis">
+                    <div class="slider" id="fine">
+                        <div class="hit" role="slider" tabindex="0" aria-label="Frequency, fine tuning"><div class="line"></div><div class="thumb"></div></div>
+                    </div>
+                </div>
+                <div class="steps" role="group" aria-label="Step up or down">
+                    <button type="button" class="down" data-step="-12">− Octave</button>
+                    <button type="button" class="down" data-step="-1">− Semitone</button>
+                    <button type="button" class="up" data-step="1">+ Semitone</button>
+                    <button type="button" class="up" data-step="12">+ Octave</button>
+                </div>
+            </section>
+        </div>
+
+        <p class="muted">Space plays and stops. In the frequency box, up and down arrows step the pitch in hertz. On a focused slider, arrow keys move by a semitone (full range) or a cent (fine tune); hold Shift for bigger steps.</p>
+    </main>
+
+    <script>
+    (function () {
+        "use strict";
+
+        var MIN_HZ = 16, MAX_HZ = 20000;
+        var NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+
+        function midiToHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+        function hzToMidi(f) { return 69 + 12 * Math.log2(f / 440); }
+        function noteName(n) { return NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1); }
+        function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+        function fmtHz(f) { return f >= 1000 ? f.toFixed(0) : f >= 100 ? f.toFixed(1) : f.toFixed(2); }
+        function shortHz(f) { return f >= 1000 ? +(f / 1000).toFixed(1) + "k" : String(f); }
+
+        var MIN_M = hzToMidi(MIN_HZ), MAX_M = hzToMidi(MAX_HZ);
+        function frac(m) { return clamp((m - MIN_M) / (MAX_M - MIN_M), 0, 1); }
+
+        // Lowest open string of each bass, as MIDI note numbers.
+        var BASS_LOW = { 23: "5-string low", 28: "4-string low" };
+
+        var PRESETS = [
+            { label: "5-string bass low B", m: 23, mark: true },
+            { label: "4-string bass low E", m: 28, mark: true },
+            { label: "Middle C", m: 60 },
+            { label: "A440", m: 69 },
+            { label: "1 kHz", hz: 1000 }
+        ];
+
+        var freq = 440;
+        var windowCenter = 69;   // MIDI pitch in the middle of the fine slider, which spans ± 6 semitones
+        var channel = "mid";
+
+        // The frequency is remembered between visits, like the volume.
+        var FREQ_KEY = "toneGenerator.frequencyHz";
+        try {
+            var savedHz = parseFloat(localStorage.getItem(FREQ_KEY));
+            if (savedHz > 0) {
+                freq = clamp(savedHz, MIN_HZ, MAX_HZ);
+                windowCenter = hzToMidi(freq);
+            }
+        } catch (e) {}
+
+        var $ = function (id) { return document.getElementById(id); };
+        var coarse = $("coarse"), fine = $("fine");
+        var coarseHit = coarse.querySelector(".hit"), fineHit = fine.querySelector(".hit");
+
+        function el(tag, cls, p, html) {
+            var e = document.createElement(tag);
+            e.className = cls;
+            if (p !== undefined) e.style.setProperty("--p", p);
+            if (html) e.innerHTML = html;
+            return e;
+        }
+
+        /* ---------- static parts of the full-range slider ---------- */
+
+        // Ruler like an equalizer's: labelled lines at round frequencies, faint ones between.
+        var MAJOR = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+        [10, 100, 1000, 10000].forEach(function (decade) {
+            for (var i = 1; i <= 9; i++) {
+                var f = i * decade;
+                if (f < MIN_HZ || f > MAX_HZ) continue;
+                var p = frac(hzToMidi(f)), major = MAJOR.indexOf(f) >= 0;
+                coarseHit.appendChild(el("div", "tick" + (major ? "" : " minor"), p));
+                if (major) coarse.appendChild(el("div", "lab", p, shortHz(f) + (f === 20 ? " Hz" : "")));
+            }
+        });
+        PRESETS.filter(function (p) { return p.mark; }).forEach(function (p) {
+            var t = el("div", "tick mark", frac(p.m));
+            coarseHit.appendChild(t);
+        });
+
+        PRESETS.forEach(function (p) {
+            var f = p.hz || midiToHz(p.m);
+            var b = el("button", "", undefined, p.label + " <span class='muted'>" + fmtHz(f) + " Hz</span>");
+            b.type = "button";
+            b.addEventListener("click", function () { setFreq(f); });
+            $("presets").appendChild(b);
+        });
+
+        /* ---------- drawing ---------- */
+
+        var fineItems = {};      // by MIDI note number
+        var drawnCenter = null;
+
+        // Keeps the elements of notes that stay in view, so the scale can slide.
+        function drawFineScale() {
+            if (drawnCenter === windowCenter) return;
+            drawnCenter = windowCenter;
+            var first = Math.ceil(windowCenter - 6 - 0.001), last = Math.floor(windowCenter + 6 + 0.001);
+            Object.keys(fineItems).forEach(function (k) {
+                if (+k >= first && +k <= last) return;
+                fineItems[k].tick.remove();
+                fineItems[k].lab.remove();
+                delete fineItems[k];
+            });
+            for (var n = first; n <= last; n++) {
+                if (!fineItems[n]) fineItems[n] = makeFineItem(n);
+                var p = (n - windowCenter + 6) / 12;
+                fineItems[n].tick.style.setProperty("--p", p);
+                fineItems[n].lab.style.setProperty("--p", p);
+            }
+            drawFineRuler();
+        }
+
+        var ruler = {};          // equalizer-style lines on the fine slider, by frequency
+
+        // Picks round steps (1, 2 or 5 times a power of ten) to suit the pitches in view.
+        function drawFineRuler() {
+            var lo = midiToHz(windowCenter - 6), hi = midiToHz(windowCenter + 6);
+            var raw = (hi - lo) / 6;
+            var unit = Math.pow(10, Math.floor(Math.log10(raw)));
+            var lead = raw / unit < 1.5 ? 1 : raw / unit < 3.5 ? 2 : raw / unit < 7.5 ? 5 : 10;
+            var major = lead * unit, parts = lead === 2 ? 4 : 5, minor = major / parts;
+            var keep = {};
+            for (var k = Math.ceil(lo / minor - 0.001); k * minor <= hi * 1.0001; k++) {
+                var f = +(k * minor).toFixed(3), labelled = k % parts === 0;
+                var key = f + (labelled ? "L" : "s");
+                if (!ruler[key]) {
+                    var tick = el("div", "tick eq" + (labelled ? "" : " small"));
+                    var num = labelled ? el("div", "hz-num", undefined, f >= 1000 ? +(f / 1000).toFixed(2) + "k" : String(f)) : null;
+                    fineHit.appendChild(tick);
+                    if (num) fine.appendChild(num);
+                    ruler[key] = { tick: tick, num: num };
+                }
+                var p = (hzToMidi(f) - windowCenter + 6) / 12;
+                ruler[key].tick.style.setProperty("--p", p);
+                if (ruler[key].num) ruler[key].num.style.setProperty("--p", p);
+                keep[key] = true;
+            }
+            Object.keys(ruler).forEach(function (key) {
+                if (keep[key]) return;
+                ruler[key].tick.remove();
+                if (ruler[key].num) ruler[key].num.remove();
+                delete ruler[key];
+            });
+        }
+
+        function makeFineItem(n) {
+            var low = BASS_LOW[n];
+            var tick = el("div", "tick" + (low ? " mark" : ""));
+            var lab = el("button", "lab", undefined,
+                "<b>" + noteName(n) + "</b><span>#" + n + "</span><span class='hzv'>" + fmtHz(midiToHz(n)) + "</span>" + (low ? "<em>" + low + "</em>" : ""));
+            lab.type = "button";
+            lab.addEventListener("click", function () { setMidi(n, true); recenter(); });
+            fineHit.appendChild(tick);
+            // Insert in pitch order, so Tab walks the buttons from low to high.
+            var higher = Object.keys(fineItems).filter(function (k) { return +k > n; })[0];
+            fine.insertBefore(lab, higher ? fineItems[higher].lab : null);
+            return { n: n, tick: tick, lab: lab };
+        }
+
+        var sliding = 0;
+
+        // Slides the fine scale until the current pitch is in the middle.
+        function recenter() {
+            var from = windowCenter, to = hzToMidi(freq), start = null;
+            var ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
+            cancelAnimationFrame(sliding);
+            function frame(t) {
+                if (start === null) start = t;
+                var k = ms ? Math.min(1, (t - start) / ms) : 1;
+                windowCenter = from + (to - from) * (1 - Math.pow(1 - k, 3));
+                render();
+                if (k < 1) sliding = requestAnimationFrame(frame);
+            }
+            sliding = requestAnimationFrame(frame);
+        }
+
+        // Only says something at the bottom end, around the two basses' lowest notes.
+        function info(m) {
+            if (m < 22.95) return "Below the low B of a 5-string bass.";
+            if (m < 27.95) return "Below the low E of a 4-string bass; a 5-string can play it.";
+            return "";
+        }
+
+        function render() {
+            var m = hzToMidi(freq);
+            var n = Math.round(m);
+            drawFineScale();
+
+            if (document.activeElement !== $("hz")) $("hz").value = freq.toFixed(2);
+            $("noteName").textContent = noteName(n);
+            $("midi").textContent = n + (n > 127 ? "*" : "");
+            $("midi").title = n > 127 ? "Above the highest MIDI note (127)" : "";
+            $("info").textContent = info(m);
+
+            var cp = frac(m);
+            var fp = clamp((m - windowCenter + 6) / 12, 0, 1);
+            coarseHit.querySelector(".thumb").style.setProperty("--p", cp);
+            fineHit.querySelector(".thumb").style.setProperty("--p", fp);
+
+            var text = freq.toFixed(2) + " hertz, " + noteName(n) + ", MIDI " + n;
+            [[coarseHit, MIN_M, MAX_M], [fineHit, windowCenter - 6, windowCenter + 6]].forEach(function (s) {
+                s[0].setAttribute("aria-valuemin", s[1].toFixed(2));
+                s[0].setAttribute("aria-valuemax", s[2].toFixed(2));
+                s[0].setAttribute("aria-valuenow", m.toFixed(2));
+                s[0].setAttribute("aria-valuetext", text);
+            });
+
+            Object.keys(fineItems).forEach(function (k) { fineItems[k].lab.classList.toggle("current", +k === n); });
+        }
+
+        // keepWindow: true while fine tuning, so the fine slider's scale holds still.
+        // "hold" leaves it put even for a far jump, for recenter() to slide it from there.
+        function setFreq(f, keepWindow) {
+            cancelAnimationFrame(sliding);
+            freq = clamp(f, MIN_HZ, MAX_HZ);
+            var m = hzToMidi(freq);
+            if (keepWindow !== "hold" && (!keepWindow || Math.abs(m - windowCenter) > 6.001)) windowCenter = Math.round(m);
+            if (osc) osc.frequency.setTargetAtTime(freq, ctx.currentTime, 0.008);
+            try { localStorage.setItem(FREQ_KEY, freq); } catch (e) {}
+            render();
+        }
+
+        function setMidi(m, keepWindow) { setFreq(midiToHz(m), keepWindow); }
+
+        /* ---------- slider input ---------- */
+
+        function dragSlider(hit, apply, release) {
+            function move(e) {
+                var r = hit.getBoundingClientRect();
+                var p = r.height > r.width ? (r.bottom - e.clientY) / r.height : (e.clientX - r.left) / r.width;
+                apply(clamp(p, 0, 1));
+            }
+            hit.addEventListener("pointerdown", function (e) {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                hit.focus({ preventScroll: true, focusVisible: false });   // no ring for mouse use
+                hit.setPointerCapture(e.pointerId);
+                hit.classList.add("dragging");
+                move(e);
+            });
+            hit.addEventListener("pointermove", function (e) { if (hit.hasPointerCapture(e.pointerId)) move(e); });
+            hit.addEventListener("lostpointercapture", function () {
+                hit.classList.remove("dragging");
+                if (release) release();
+            });
+        }
+
+        dragSlider(coarseHit, function (p) {
+            var m = MIN_M + p * (MAX_M - MIN_M);
+            setMidi(m);
+        });
+        dragSlider(fineHit, function (p) {
+            var m = windowCenter - 6 + p * 12;
+            setMidi(m, true);
+        }, recenter);
+
+        function keys(hit, small, big, keepWindow) {
+            hit.addEventListener("keydown", function (e) {
+                var dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 1, PageDown: -1 }[e.key];
+                if (!dir) return;
+                e.preventDefault();
+                var step = e.shiftKey || e.key.indexOf("Page") === 0 ? big : small;
+                var m = hzToMidi(freq) + dir * step;
+                setMidi(m, keepWindow);
+            });
+        }
+        keys(coarseHit, 1, 12, false);
+        keys(fineHit, 0.01, 0.1, true);
+
+        document.querySelectorAll("[data-step]").forEach(function (b) {
+            b.addEventListener("click", function () { setMidi(hzToMidi(freq) + Number(b.dataset.step), "hold"); recenter(); });
+        });
+
+        $("hz").addEventListener("change", function () {
+            var v = parseFloat(this.value);
+            if (v > 0) setFreq(v);
+            this.value = freq.toFixed(2);
+        });
+        // Up and down arrows step by 1 Hz under 100 Hz, and by more the higher you are.
+        function hzStep(f) { return f < 100 ? 1 : f < 1000 ? 5 : f < 10000 ? 50 : 500; }
+        $("hz").addEventListener("keydown", function (e) {
+            if (e.key === "Enter") this.blur();
+            var dir = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            var f = parseFloat(this.value) > 0 ? parseFloat(this.value) : freq;
+            // Going down from 100 or 1000 takes the smaller step below it.
+            setFreq(f + dir * hzStep(dir > 0 ? f : f - 0.001));
+            this.value = freq.toFixed(2);
+        });
+        $("hz").addEventListener("blur", render);
+
+        /* ---------- audio ---------- */
+
+        var AC = window.AudioContext || window.webkitAudioContext;
+        var ctx, osc, envelope, level, outs, playing = false;
+
+        function initAudio() {
+            if (ctx || !AC) return;
+            ctx = new AC();
+            osc = ctx.createOscillator();
+            osc.type = "sine";
+            osc.frequency.value = freq;
+            level = ctx.createGain();
+            level.gain.value = dbToGain($("volume").value);
+            envelope = ctx.createGain();
+            envelope.gain.value = 0;
+            var merger = ctx.createChannelMerger(2);
+            osc.connect(level).connect(envelope);
+            outs = [];
+            for (var i = 0; i < 2; i++) {
+                var g = ctx.createGain();
+                g.gain.value = 0;
+                envelope.connect(g);
+                g.connect(merger, 0, i);
+                outs.push(g);
+            }
+            merger.connect(ctx.destination);
+            osc.start();
+            route(true);
+        }
+
+        // Gain for the left and right outputs. A negative gain inverts the wave.
+        function route(immediate) {
+            if (!outs) return;
+            var on = { left: [1, 0], mid: [1, 1], side: [1, -1], right: [0, 1] }[channel];
+            outs.forEach(function (g, i) {
+                if (immediate) g.gain.value = on[i];
+                else g.gain.setTargetAtTime(on[i], ctx.currentTime, 0.015);
+            });
+        }
+
+        function dbToGain(db) { return Number(db) <= -60 ? 0 : Math.pow(10, db / 20); }
+
+        function setPlaying(on) {
+            initAudio();
+            if (!ctx) return;
+            playing = on;
+            if (on) ctx.resume();
+            envelope.gain.cancelScheduledValues(ctx.currentTime);
+            envelope.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.015);
+            $("play").textContent = on ? "■ Stop" : "▶ Play";
+            $("play").setAttribute("aria-pressed", String(on));
+        }
+
+        function showChannels() {
+            document.querySelectorAll("[data-ch]").forEach(function (b) {
+                b.setAttribute("aria-pressed", String(b.dataset.ch === channel));
+            });
+        }
+
+        document.querySelectorAll("[data-ch]").forEach(function (b) {
+            b.addEventListener("click", function () {
+                channel = b.dataset.ch;
+                route(false);
+                showChannels();
+            });
+        });
+
+        $("play").addEventListener("click", function () { setPlaying(!playing); });
+
+        document.addEventListener("keydown", function (e) {
+            if (e.code !== "Space" || e.repeat || e.target.closest("button, input[type=text], input[type=checkbox], a")) return;
+            e.preventDefault();
+            setPlaying(!playing);
+        });
+
+        function showDb() {
+            var db = Number($("volume").value);
+            $("dbText").textContent = db <= -60 ? "Muted" : db + " dB";
+            if (level) level.gain.setTargetAtTime(dbToGain(db), ctx.currentTime, 0.015);
+        }
+        // The volume is remembered between visits. Storage can be blocked, so failures are ignored.
+        var VOLUME_KEY = "toneGenerator.volumeDb";
+        try {
+            var saved = localStorage.getItem(VOLUME_KEY);
+            if (saved !== null) $("volume").value = saved;
+        } catch (e) {}
+        $("volume").addEventListener("input", function () {
+            showDb();
+            try { localStorage.setItem(VOLUME_KEY, $("volume").value); } catch (e) {}
+        });
+
+        if (!AC) { $("play").disabled = true; $("play").textContent = "No Web Audio"; }
+        showChannels();
+        showDb();
+        render();
+    })();
+    </script>
+</body>
+
+</html>
