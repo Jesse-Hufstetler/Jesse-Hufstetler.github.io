@@ -469,19 +469,32 @@
     }
 
     const typing = () => root.contains(document.activeElement) && Date.now() - lastInput < 15000;
-    // Past midnight, a card still showing the old day's page moves on to the new day's. If that
-    // entry doesn't exist yet, or a line is being typed, it moves as soon as it can. Pages opened
-    // after the date changed are left alone, so going back to look at yesterday works.
+    // When the date changes (noticed at midnight, or whenever a sleeping tab wakes up), a card
+    // still showing a recent day's page moves on to today's. If today's entry doesn't exist yet,
+    // or a line is being typed, it moves as soon as it can. Days older than LOOK_BACK are taken
+    // to be open on purpose, and so is any day gone back to after the date changed.
+    const LOOK_BACK = 14;
     let day = ymd(new Date()), leaving = null;
     function isWithin(date) {
       for (let id = zoom; id; id = N(id)?.parent) if (N(id)?.content.includes(`!(${date}`)) return true;
       return false;
     }
+    function recentDayShown() {
+      const now = new Date(), today = ymd(now);
+      if (isWithin(today)) return null;
+      const oldest = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - LOOK_BACK));
+      for (let id = zoom; id; id = N(id)?.parent) {
+        for (const [, d] of (N(id)?.content || '').matchAll(/!\((\d{4}-\d{2}-\d{2})/g)) {
+          if (d >= oldest && d < today) return d;
+        }
+      }
+      return null;
+    }
     function rollover() {
       if (destroyed || !nodes.size) return;
       const now = ymd(new Date()), newDay = now !== day;
       if (newDay) {
-        if (isWithin(day)) leaving = day;
+        leaving = recentDayShown();
         day = now;
       }
       if (leaving && !isWithin(leaving)) leaving = null;   // already went somewhere else
