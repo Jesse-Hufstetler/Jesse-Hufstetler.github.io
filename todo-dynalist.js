@@ -469,6 +469,33 @@
     }
 
     const typing = () => root.contains(document.activeElement) && Date.now() - lastInput < 15000;
+    // Past midnight, a card still showing the old day's page moves on to the new day's. If that
+    // entry doesn't exist yet, or a line is being typed, it moves as soon as it can. Pages opened
+    // after the date changed are left alone, so going back to look at yesterday works.
+    let day = ymd(new Date()), leaving = null;
+    function isWithin(date) {
+      for (let id = zoom; id; id = N(id)?.parent) if (N(id)?.content.includes(`!(${date}`)) return true;
+      return false;
+    }
+    function rollover() {
+      if (destroyed || !nodes.size) return;
+      const now = ymd(new Date()), newDay = now !== day;
+      if (newDay) {
+        if (isWithin(day)) leaving = day;
+        day = now;
+      }
+      if (leaving && !isWithin(leaving)) leaving = null;   // already went somewhere else
+      if (typing()) return;
+      const today = leaving && findToday();
+      if (today) {
+        leaving = null;
+        document.activeElement && root.contains(document.activeElement) && document.activeElement.blur();
+        zoom = today;
+        noteOpen = null;
+      }
+      if (today || newDay) render();   // a new day also changes the Today button and date labels
+    }
+
     async function poll() {
       if (destroyed || document.hidden || !nodes.size) return;
       if (queue.length || flushing || typing()) return;
@@ -895,6 +922,7 @@
     document.addEventListener('visibilitychange', onVis, { signal: ac.signal });
     addEventListener('pagehide', onHide, { signal: ac.signal });
     const pollTimer = setInterval(poll, 30e3);
+    const dayTimer = setInterval(rollover, 1e3);
 
     load();
     return {
@@ -902,6 +930,7 @@
         flush(true);
         destroyed = true;
         clearInterval(pollTimer);
+        clearInterval(dayTimer);
         clearTimeout(flushTimer);
         ac.abort();   // drops every listener this card added, so a remount doesn't double up
         root.replaceChildren();
