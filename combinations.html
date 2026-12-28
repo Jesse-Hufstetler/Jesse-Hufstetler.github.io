@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <title>List Combinations</title>
+    <style>
+    :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1b1f27;
+        --muted: #5d6675;
+        --border: #dfe3ea;
+        --accent: #3b6df0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg: #121212;
+            --surface: #1c1c1e;
+            --text: #e8e8ea;
+            --muted: #9a9a9f;
+            --border: #2e2e32;
+            --accent: #7aa2ff;
+        }
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 1120px; margin: 0 auto; padding: 16px 12px 40px; }
+    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+    .muted { margin: 2px 0 0; font-size: .9rem; color: var(--muted); }
+    a { color: var(--accent); }
+
+    button, input, textarea { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+    button { padding: 6px 14px; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: .45; cursor: default; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+    input { padding: 6px 9px; }
+    textarea { width: 100%; padding: 8px 10px; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; white-space: pre; resize: vertical; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    #lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 14px 0 8px; }
+    .list { display: flex; flex-direction: column; gap: 4px; }
+    .list header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .85rem; }
+    .list header strong code { color: var(--muted); font-weight: 400; margin-left: 4px; }
+    .list header button { padding: 0 8px; font-size: .85rem; }
+    .list .count { color: var(--muted); font-size: .8rem; }
+
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0; }
+    .bar label { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
+    #sep { width: 7em; font-family: ui-monospace, Consolas, monospace; }
+    #pattern { width: 18em; max-width: 60vw; font-family: ui-monospace, Consolas, monospace; }
+    #total { font-weight: 600; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <a href="index.html">&larr; Home</a>
+        <h1>List Combinations</h1>
+        <p class="muted">Every item from each list joined with every item from the others. One item per line; blank lines are skipped.</p>
+
+        <div id="lists"></div>
+        <div class="bar">
+            <button id="add">+ Add list</button>
+            <button id="clear">Clear all</button>
+        </div>
+
+        <div class="bar">
+            <label>Separator <input id="sep" spellcheck="false" autocomplete="off" title="Goes between items. \t is a tab, \n is a new line. Leave empty to join directly."></label>
+            <label>Or pattern <input id="pattern" spellcheck="false" autocomplete="off" placeholder="e.g. {1}-{2}@{3}.com"></label>
+        </div>
+        <p class="muted">A pattern, if filled in, replaces the separator. <code>{1}</code> is the item from list 1, <code>{2}</code> from list 2, and so on.</p>
+
+        <div class="bar">
+            <span id="total" aria-live="polite"></span>
+            <button id="copy" class="primary">Copy all</button>
+            <button id="download">Download .txt</button>
+        </div>
+        <p class="muted" id="note" aria-live="polite"></p>
+        <textarea id="out" rows="18" readonly aria-label="Combinations"></textarea>
+    </main>
+
+    <script>
+    (function () {
+        var KEY = "listCombinations";
+        var PREVIEW = 5000;      // lines shown in the box
+        var LIMIT = 1000000;     // most lines Copy and Download will build
+
+        var $ = function (id) { return document.getElementById(id); };
+        var state = { lists: ["", ""], sep: " ", pattern: "" };
+
+        try {
+            var saved = JSON.parse(localStorage.getItem(KEY));
+            if (saved && Array.isArray(saved.lists) && saved.lists.length) state = saved;
+        } catch (e) { /* nothing saved, or storage is blocked */ }
+
+        function save() {
+            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { }
+        }
+
+        function items(text) {
+            return text.split(/\r?\n/).filter(function (line) { return line.trim() !== ""; });
+        }
+
+        function joiner() {
+            if (state.pattern) {
+                return function (parts) {
+                    return state.pattern.replace(/\{(\d+)\}/g, function (whole, n) {
+                        return n >= 1 && n <= parts.length ? parts[n - 1] : whole;
+                    });
+                };
+            }
+            var sep = state.sep.replace(/\\t/g, "\t").replace(/\\n/g, "\n");
+            return function (parts) { return parts.join(sep); };
+        }
+
+        // Lists with nothing in them are left out of the product, but keep their {n} number.
+        function build(max) {
+            var all = state.lists.map(items);
+            var used = [];
+            all.forEach(function (list, i) { if (list.length) used.push(i); });
+            var total = used.length ? used.reduce(function (n, i) { return n * all[i].length; }, 1) : 0;
+
+            var join = joiner();
+            var lines = [];
+            var pos = used.map(function () { return 0; });
+            var parts = all.map(function () { return ""; });
+            var count = Math.min(total, max);
+
+            for (var n = 0; n < count; n++) {
+                used.forEach(function (i, k) { parts[i] = all[i][pos[k]]; });
+                // The separator form only joins lists that have items.
+                lines.push(join(state.pattern ? parts : used.map(function (i) { return parts[i]; })));
+                // Advance like an odometer: the last list changes fastest, like nested loops.
+                for (var k = used.length - 1; k >= 0; k--) {
+                    if (++pos[k] < all[used[k]].length) break;
+                    pos[k] = 0;
+                }
+            }
+            return { total: total, lines: lines };
+        }
+
+        function update() {
+            var result = build(PREVIEW);
+            var total = result.total;
+            $("out").value = result.lines.join("\n");
+            $("total").textContent = total.toLocaleString() + (total === 1 ? " combination" : " combinations");
+            $("copy").disabled = $("download").disabled = total === 0 || total > LIMIT;
+            $("note").textContent =
+                total > LIMIT ? "Too many to copy or download (limit " + LIMIT.toLocaleString() + "). Showing the first " + PREVIEW.toLocaleString() + "." :
+                total > PREVIEW ? "Showing the first " + PREVIEW.toLocaleString() + ". Copy and Download include all of them." : "";
+            document.querySelectorAll(".list").forEach(function (el, i) {
+                var n = items(state.lists[i]).length;
+                el.querySelector(".count").textContent = n + (n === 1 ? " item" : " items");
+            });
+            save();
+        }
+
+        function makeButton(label, title, disabled, onClick) {
+            var b = document.createElement("button");
+            b.textContent = label;
+            b.title = title;
+            b.setAttribute("aria-label", title);
+            b.disabled = disabled;
+            b.addEventListener("click", onClick);
+            return b;
+        }
+
+        function move(from, to) {
+            state.lists.splice(to, 0, state.lists.splice(from, 1)[0]);
+            render();
+        }
+
+        function render() {
+            $("lists").textContent = "";
+            state.lists.forEach(function (text, i) {
+                var el = document.createElement("div");
+                el.className = "list";
+
+                var head = document.createElement("header");
+                var name = document.createElement("strong");
+                name.textContent = "List " + (i + 1);
+                var token = document.createElement("code");
+                token.textContent = "{" + (i + 1) + "}";
+                name.appendChild(token);
+
+                var tools = document.createElement("span");
+                tools.append(
+                    makeButton("\u2190", "Move list " + (i + 1) + " earlier", i === 0, function () { move(i, i - 1); }),
+                    makeButton("\u2192", "Move list " + (i + 1) + " later", i === state.lists.length - 1, function () { move(i, i + 1); }),
+                    makeButton("\u00d7", "Remove list " + (i + 1), state.lists.length === 1, function () { state.lists.splice(i, 1); render(); })
+                );
+                head.append(name, tools);
+
+                var area = document.createElement("textarea");
+                area.rows = 8;
+                area.spellcheck = false;
+                area.value = text;
+                area.setAttribute("aria-label", "List " + (i + 1));
+                area.addEventListener("input", function () { state.lists[i] = area.value; update(); });
+
+                var count = document.createElement("span");
+                count.className = "count";
+
+                el.append(head, area, count);
+                $("lists").appendChild(el);
+            });
+            update();
+        }
+
+        function fullText() { return build(LIMIT).lines.join("\n"); }
+
+        // navigator.clipboard only exists on https and localhost, so fall back for plain http.
+        function copy(text) {
+            if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+            var area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            var ok = document.execCommand("copy");
+            area.remove();
+            return ok ? Promise.resolve() : Promise.reject(new Error("copy failed"));
+        }
+
+        function flash(button, label) {
+            button.textContent = label;
+            setTimeout(function () { button.textContent = "Copy all"; }, 1500);
+        }
+
+        $("copy").addEventListener("click", function () {
+            var b = this;
+            copy(fullText()).then(function () { flash(b, "Copied"); }, function () { flash(b, "Copy failed"); });
+        });
+
+        $("download").addEventListener("click", function () {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([fullText() + "\n"], { type: "text/plain" }));
+            a.download = "combinations.txt";
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        });
+
+        $("add").addEventListener("click", function () {
+            state.lists.push("");
+            render();
+            $("lists").lastChild.querySelector("textarea").focus();
+        });
+
+        $("clear").addEventListener("click", function () {
+            if (!confirm("Clear all the lists?")) return;
+            state.lists = ["", ""];
+            render();
+        });
+
+        ["sep", "pattern"].forEach(function (id) {
+            $(id).value = state[id];
+            $(id).addEventListener("input", function () { state[id] = this.value; update(); });
+        });
+
+        render();
+    })();
+    </script>
+</body>
+
+</html>
