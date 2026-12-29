@@ -34,6 +34,7 @@
     <br>
     <div id="bigResult" style="font-family: sans-serif;font-size: 36px;"></div>
     <br>
+    <a id="mapsLink" target="_blank" rel="noopener">Search on Google Maps <svg width="0.8em" height="0.8em" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M5 2H1.5v8.500h8.500V7M7 1.500h3.500V5M10.500 1.500L5 7"/></svg></a>
     <br>
     <br>
     <br>
@@ -66,7 +67,7 @@
       "Subway",
       "Jimmy John's",
       "Penn Station",
-      "Charleys Cheesesteaks",
+      // Charleys Cheesesteaks: removed December 2026 because it closed, at least in this area. Don't re-add it unless one has opened nearby again.
     //Breakfast
       "Twisted Citrus",
       "Sunrise Social",
@@ -124,6 +125,7 @@
 
     var item = options[Math.floor(Math.random() * options.length)];
     document.getElementById("bigResult").innerText = item;
+    document.getElementById("mapsLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(item);
     </script>
 </body>
 
